@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Farm 3 walkthrough</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="assets/font.css">
+<style>
+:root{--plum:#714b67;--ink:#20262a;--paper:#fffdf8;--hand:Caveat,"Segoe Print","Bradley Hand",cursive;color-scheme:light}
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;background:#b9cbdc;color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0;touch-action:none}#view.under{filter:hue-rotate(-8deg) saturate(1.5) blur(1.2px) brightness(.85)}
+button{font:600 16px/1 system-ui,sans-serif;min-height:44px;padding:0 18px;border:1.5px solid var(--ink);border-radius:8px;background:transparent;color:var(--ink);cursor:pointer}button:hover{background:#0000000d}button:focus-visible{outline:3px solid #12b5a2;outline-offset:2px}button[aria-pressed=true]{background:var(--ink);color:#fff}
+.main{background:var(--plum);border-color:var(--plum);color:#fff;font-size:19px;min-height:54px;padding:0 34px}.main:hover{background:#5c3b54}.main:disabled{opacity:.5;cursor:default}
+.panel{display:none;position:fixed;background:var(--paper);border-radius:14px;box-shadow:0 18px 60px #0005}
+h1,h2{font-family:var(--hand);font-weight:700;line-height:1;margin:0}
+#title{left:clamp(16px,5vw,72px);bottom:clamp(16px,8vh,80px);width:min(440px,calc(100vw - 32px));padding:28px 32px 30px}[data-mode=title] #title,[data-mode=load] #title{display:block}
+#title h1{font-size:62px}#title p{margin:10px 0 18px}#load{height:6px;background:#e8e2da;border-radius:3px;overflow:hidden;margin:0 0 8px}#bar{height:100%;width:0;background:#12b5a2;transition:width .25s}#msg{min-height:22px;font-size:14px;color:#59636a}[data-mode=title] #load,[data-mode=title] #msg{display:none}[data-mode=load] #play{display:none}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:18px 0 0;font-size:14px}.keys dt{font-weight:650}.keys dd{margin:0;color:#4b555c}
+#pause{left:50%;top:50%;transform:translate(-50%,-50%);width:min(480px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;padding:28px 32px}[data-mode=pause] #pause{display:block}#pause h2{font-size:46px;margin-bottom:16px}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}.row span{flex:0 0 92px;font-weight:600}
+#mapp{inset:clamp(8px,3vh,32px) clamp(8px,3vw,48px);padding:18px 22px;flex-direction:column}[data-mode=map] #mapp{display:flex}#mapp header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}#mapp h2{font-size:40px;margin-right:auto}#floors{display:flex;flex-wrap:wrap;gap:6px}#map{flex:1;min-height:0;width:100%;cursor:pointer;margin-top:8px}#mapp p{margin:4px 0 0;font-size:14px;color:#4b555c}
+.hud{position:fixed;display:none;pointer-events:none;color:#fff;text-shadow:0 1px 3px #000b,0 0 14px #0007}[data-mode=play] .hud{display:block}.nohud .hud{display:none!important}
+#loc{left:28px;bottom:24px;padding-left:16px;border-left:6px solid var(--w,#714b67);border-radius:3px}#room{font:700 44px/1 var(--hand)}#wing{font-size:15px;margin-top:4px}
+#job{left:28px;top:24px;max-width:330px}#tasks{list-style:none;margin:0;padding:0}#tasks li{display:none;font-size:15px}#tasks li.now{display:block;font:700 30px/1.08 var(--hand)}#ducks{display:flex;gap:5px;margin:10px 0 4px}#ducks i{width:11px;height:11px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px #0008}#ducks i.ok{background:#ffc928;border-color:#ffc928}#job small{display:block;font-size:14px}
+#mini{right:24px;top:24px;width:190px;height:190px;border-radius:50%;background:#dfe6da;box-shadow:0 0 0 4px #fffdf8,0 6px 22px #0006}#clock{right:24px;top:226px;width:190px;text-align:center;font-size:14px}
+#dot{left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#fff;box-shadow:0 0 3px #000}
+[data-mode=play] #use{display:none}[data-mode=play] #use.on{display:flex}#use{left:50%;top:60%;transform:translateX(-50%);gap:10px;align-items:center;background:var(--paper);color:var(--ink);text-shadow:none;border-radius:10px;padding:8px 16px 8px 8px;font-weight:600;box-shadow:0 6px 24px #0005;pointer-events:auto}#use b{display:grid;place-items:center;width:32px;height:32px;border-radius:6px;background:var(--plum);color:#fff}
+#toast{left:50%;top:15%;transform:translate(-50%,-14px);opacity:0;transition:.3s;text-align:center;background:var(--paper);color:var(--ink);text-shadow:none;border-radius:12px;padding:12px 26px;box-shadow:0 8px 30px #0005;max-width:min(460px,90vw)}#toast.on{opacity:1;transform:translate(-50%,0)}#toast b{display:block;font:700 30px/1.05 var(--hand)}
+@media(max-width:700px){#mini{width:120px;height:120px;right:14px;top:14px}#clock{display:none!important}#job{left:14px;top:14px;max-width:calc(100vw - 160px)}#tasks li.now{font-size:24px}#loc{left:14px;bottom:14px}#room{font-size:34px}#title{padding:22px}#title h1{font-size:50px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body data-mode="load">
+<canvas id="view" tabindex="0" aria-label="3D view of the farm"></canvas>
+<section class="panel" id="title"><h1>Farm 3</h1><p>Walk through the office at Grand-Rosière: four wings round a courtyard, three floors and a basement. Get through your day, and find the twelve ducks hiding on site.</p>
+<div id="load"><div id="bar"></div></div><div id="msg" role="status">Unpacking</div><button class="main" id="play" disabled>Enter the farm</button>
+<dl class="keys"><dt>W A S D</dt><dd>walk, with Shift to run and Space to jump</dd><dt>Mouse</dt><dd>look around</dd><dt>E</dt><dd>use, pick up</dd><dt>M</dt><dd>map, click a room to go there</dd><dt>T</dt><dd>midday, sunset, night</dd><dt>H</dt><dd>hide the display for screenshots</dd></dl></section>
+<section class="panel" id="pause"><h2>Paused</h2><button class="main" id="resume">Keep walking</button><div class="row"><span>Time of day</span><button data-time="day">Midday</button><button data-time="dusk">Sunset</button><button data-time="night">Night</button></div><div class="row"><span>Graphics</span><button data-q="0">Low</button><button data-q="1">Medium</button><button data-q="2">High</button></div><div class="row"><span>Other</span><button id="pmap">Map</button><button id="mute" aria-pressed="false">Mute</button><button id="again">Start over</button></div></section>
+<section class="panel" id="mapp"><header><h2>Floor plan</h2><div id="floors"><button data-l="-1">Basement</button><button data-l="0">Ground</button><button data-l="1">First</button><button data-l="2">Second</button></div><button id="mapx">Close</button></header><canvas id="map"></canvas><p>Click a room to go there.</p></section>
+<div class="hud" id="job"><ul id="tasks"></ul><div id="ducks"></div><small id="dn"></small><small id="hint"></small><small id="rn"></small></div>
+<canvas class="hud" id="mini"></canvas><div class="hud" id="clock"><span id="time"></span> · <span id="tod"></span></div>
+<div class="hud" id="loc"><div id="room"></div><div id="wing"></div></div><div class="hud" id="dot"></div><div class="hud" id="use"><b>E</b><span id="usel"></span></div><div class="hud" id="toast" role="status"></div>
+<script src="lib/three.js"></script><script src="assets/tex.js"></script><script src="assets/sky.js"></script><script src="assets/models.js"></script>
+<script src="src/plan.js"></script><script src="src/build.js"></script><script src="src/props.js"></script><script src="src/game.js"></script>
+</body></html>
