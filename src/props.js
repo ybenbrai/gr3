@@ -32,7 +32,7 @@ async function loadModels(progress) {
   const L = new THREE.GLTFLoader(), names = Object.keys(MODELS), coll = { plant: [.22, .22, .6], sofa: [.9, .42, .7], couch: [1.37, .46, .8], arm: [.4, .45, .8], lounge: [.45, .5, .8], outset: [.4, .85, .8], ctable: [.3, .6, .4], chair: null, ext: null }; let n = 0;
   await Promise.all(names.map(async k => {
     const buf = Uint8Array.from(atob(MODELS[k]), c => c.charCodeAt(0)).buffer, g = await L.parseAsync(buf, ''); g.scene.updateMatrixWorld(true); const parts = []; const sp = k === 'outset' || k === 'lounge' ? 'x' : 'i';
-    g.scene.traverse(m => { if (!m.isMesh) return; const q = m.geometry.clone().applyMatrix4(m.matrixWorld); let M = m.material; M.name = 'm_' + k + '_' + M.name; M.userData = { space: sp, metres: 1 }; if (M.alphaTest || M.transparent) { M.transparent = false; M.alphaTest = .5; M.side = 2; } MAT[M.name] = M; parts.push({ mat: M, geo: q }); });
+    g.scene.traverse(m => { if (!m.isMesh) return; const q = m.geometry.clone().applyMatrix4(m.matrixWorld); let M = m.material; for (const q of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) { const t = M[q]; if (t?.image && !t.userData.small) { t.userData.small = 1; t.image = shrink(t.image, 512); t.needsUpdate = true; } } M.name = 'm_' + k + '_' + M.name; M.userData = { space: sp, metres: 1 }; if (M.alphaTest || M.transparent) { M.transparent = false; M.alphaTest = .5; M.side = 2; } MAT[M.name] = M; parts.push({ mat: M, geo: q }); });
     KIND[k] = { parts, coll: coll[k] }; progress(++n / names.length);
   }));
 }

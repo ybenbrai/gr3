@@ -23,7 +23,7 @@ function enterCar(c) {
   }
   freeCollider(c); c.g.children.forEach(m => m.castShadow = false); c.v = 0; c.steer = 0; c.out = 0; c.pitch ??= 0; G.car = c; G.yaw = c.r - HP; G.pitch = -.12; G.amp = 0; G.shadow = null; sfx('door', .5);
   if (AC && !engine) { const o = AC.createOscillator(), o2 = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(); o.type = 'sine'; o2.type = 'triangle'; f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g).connect(master); o.start(); o2.start(); engine = { o, o2, g }; }
-  toast('Company car', 'W A S D to drive, Space for the horn, E to get out.');
+  toast('Company car', TOUCH ? 'Left thumb drives, right thumb looks round.' : 'W A S D to drive, Space for the horn, E to get out.');
 }
 function leaveCar(force) {
   const c = G.car; if (!c) return true; if (!force && Math.abs(c.v) > 1.5) return false; const [ax, az] = carAxis(c); let spot = null;
