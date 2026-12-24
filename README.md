@@ -6,6 +6,7 @@ Open `index.html` in Chrome (tested). Other recent browsers with WebGL 2 should 
 - `src/build.js`: materials, walls, roofs, stairs, collision
 - `src/props.js`: furniture, garden, cars, landscape
 - `src/life.js`: baked indoor light, people, rain, recorded sounds
+- `src/play.js`: driving, talking, the Duck Attack arcade game
 - `src/game.js`: movement, light, sound, map, tasks
 
 ## Sources

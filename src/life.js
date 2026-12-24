@@ -44,7 +44,7 @@ function person(kind, act, x, y, z, ry, out, extra = {}) {
   if (act !== 'sit') y = Math.max(y, floorAt(x, z, y + .5)); const g = new THREE.Group(); g.add(o); g.position.set(x, y, z); g.rotation.y = ry;
   const blob = new THREE.Mesh(BLOB.g, BLOB.m); blob.position.y = .025; blob.renderOrder = 2; blob.userData.noAO = 1; blob.scale.setScalar(act === 'sit' ? 0 : 1); g.add(blob);
   const mx = new THREE.AnimationMixer(o), acts = {}; for (const a of new Set([act, act === 'walk' ? 'idle' : act])) { acts[a] = mx.clipAction(PEEPS.clips[src.sex + '_' + a]); if (a !== 'walk') acts[a].setLoop(THREE.LoopPingPong, Infinity); acts[a].play(); acts[a].setEffectiveWeight(a === act ? 1 : 0); } mx.setTime(rnd() * 12);
-  const p = { g, mx, acts, act, x, y, z, ry, acc: 1, outdoor: out, ...extra }; CREW.push(p); return p;
+  const p = { g, mx, acts, act, x, y, z, ry, acc: 1, outdoor: out, kind, chef: /Chef/.test(kind), ...extra }; CREW.push(p); return p;
 }
 const BLOB = {};
 function placePeople() {
@@ -65,7 +65,8 @@ function crew(dt) {
   for (const p of CREW) {
     if (p.way) {
       const near = Math.hypot(G.x - p.x, G.z - p.z) < 1.15 && Math.abs(G.y - p.y) < 1.5; const w = p.way[p.i], dx = w[0] - p.x, dz = w[1] - p.z, d = Math.hypot(dx, dz); let v = 0;
-      if (p.pause > 0) p.pause -= dt; else if (!near) { v = 1; if (d < .12) { if (p.i + p.d < 0 || p.i + p.d >= p.way.length) { p.d *= -1; p.pause = 3 + Math.random() * 5; } p.i += p.d; } else { const mv = Math.min(d, p.sp * dt * (p.v || 0)); p.x += dx / d * mv; p.z += dz / d * mv; const a = Math.atan2(dx, dz); let e = a - p.ry; e = Math.atan2(Math.sin(e), Math.cos(e)); p.ry += e * Math.min(1, dt * 5); } }
+      const stop = d > .1 && carInWay(p.x + dx / d * .7, p.z + dz / d * .7, p.y);
+      if (p.pause > 0) p.pause -= dt; else if (stop) { const n = p.i - p.d; p.pause = 1.2; if (n >= 0 && n < p.way.length) { p.d *= -1; p.i = n; } } else if (!near) { v = 1; if (d < .12) { if (p.i + p.d < 0 || p.i + p.d >= p.way.length) { p.d *= -1; p.pause = 3 + Math.random() * 5; } p.i += p.d; } else { const mv = Math.min(d, p.sp * dt * (p.v || 0)); p.x += dx / d * mv; p.z += dz / d * mv; const a = Math.atan2(dx, dz); let e = a - p.ry; e = Math.atan2(Math.sin(e), Math.cos(e)); p.ry += e * Math.min(1, dt * 5); } }
       p.v = (p.v || 0) + (v - (p.v || 0)) * Math.min(1, dt * 7); p.acts.walk.setEffectiveWeight(p.v); p.acts.idle.setEffectiveWeight(1 - p.v); const fy = floorAt(p.x, p.z, p.y + .1); if (fy > -9) p.y += (fy - p.y) * Math.min(1, dt * 10); p.g.position.set(p.x, p.y, p.z); p.g.rotation.y = p.ry;
     }
     const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz, (p.y + 1 - cy) * 2.5), vis = d < (p.outdoor ? 42 : 15) && (d < 3 || dx * fx + dz * fz > .42 * Math.hypot(dx, dz)) && (!p.outdoor || p.way || !G.rain);

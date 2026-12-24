@@ -23,9 +23,9 @@ function put(name, x, y, z, ry = 0, s = 1, color) {
 }
 function flushInstances() {
   const o = new THREE.Object3D(), c = new THREE.Color();
-  for (const { name, a } of INST.values()) for (const p of KIND[name].parts) {
+  for (const e of INST.values()) for (const p of KIND[e.name].parts) { const { name, a } = e;
     const im = new THREE.InstancedMesh(p.geo, p.mat, a.length); a.forEach((v, i) => { o.position.set(v[0], v[1], v[2]); o.rotation.set(0, v[3], 0); o.scale.setScalar(v[4]); o.updateMatrix(); im.setMatrixAt(i, o.matrix); if (p.mat.userData.tint) im.setColorAt(i, c.set(v[5] || '#fff')); });
-    im.castShadow = !p.mat.transparent && !/lamp|screen/.test(p.mat.name); im.receiveShadow = true; im.computeBoundingSphere(); statics.add(im);
+    im.castShadow = !p.mat.transparent && !/lamp|screen/.test(p.mat.name); im.receiveShadow = true; im.computeBoundingSphere(); im.userData.set = e; statics.add(im);
   }
 }
 async function loadModels(progress) {
@@ -300,7 +300,7 @@ function buildTerrain() {
   const row = (a, b, n, yaw, skip = []) => { for (let i = 0; i < n; i++) if (!skip.includes(i)) Q.push([a[0] + (b[0] - a[0]) * i / (n - 1), a[1] + (b[1] - a[1]) * i / (n - 1), yaw]); };
   row([540, 517], [729, 440], 9, 1.23, [7]); row([505, 433], [590, 400], 4, 1.23, [1]); row([338, 540], [362, 578], 3, .28); row([312, 698], [356, 886], 9, .3, [4]); row([358, 722], [396, 866], 7, .3, [2]); row([257, 1052], [440, 945], 9, 1.05, [6]);
   row([210, 768], [232, 810], 3, .5); row([32, 836], [146, 896], 6, -1.12); row([196, 916], [220, 928], 2, -1.12); row([95, 545], [150, 520], 3, 1.23); Q.push([395, 440, 1.2], [383, 627, .3], [276, 950, .45], [55, 965, -1.1], [122, 995, -1.1]);
-  for (const [ax, ay, yaw] of Q) { const [x, z] = P(...AE(ax, ay)); const yw = yaw - .454 + (rnd() < .5 ? Math.PI : 0) + rr(-.02, .02), cc = CC[rnd() * CC.length | 0]; put(/^#[ef]/.test(cc) ? 'carOdoo' : 'car', x, groundH(x, z), z, yw, 1, cc); }
+  for (const [ax, ay, yaw] of Q) { const [x, z] = P(...AE(ax, ay)); const yw = -(yaw + .454) + (rnd() < .5 ? Math.PI : 0) + rr(-.02, .02), cc = CC[rnd() * CC.length | 0]; put(/^#[ef]/.test(cc) ? 'carOdoo' : 'car', x, groundH(x, z), z, yw, 1, cc); }
   for (const [a, b] of [[316, 536], [324, 556], [332, 577], [285, 470]]) { const [x, z] = P(...AE(a, b)); put('charger', x, groundH(x, z), z, 1.2); }
   // trees: hedge line north, woods north-east, stream line east, parking trees
   const tr = (ax, ay, s = 1, k) => { const [x, z] = P(...AE(ax, ay)); if (inPoly(OUTM, x, z)) return; put(k || (rnd() < .55 ? 'oakA' : 'oakB'), x, groundH(x, z) - .1, z, rnd() * 6, s * rr(.85, 1.2)); };
