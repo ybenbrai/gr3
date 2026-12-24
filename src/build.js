@@ -107,7 +107,10 @@ const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
 function groundH(x, z) { // terrain, from the LiDAR survey: higher to the west, dropping to the road in the north
   const px = x / S + OX, py = z / S + OY; return 1.2 * ss(258, 150, px) + 1.0 * ss(110, -420, px) - .75 * ss(165, 60, py) * ss(-100, 300, px) - .5 * ss(960, 1300, px);
 }
-function floorAt(x, z, feet, step = .5) { // highest surface not more than one step above the feet
+function floorAt(x, z, feet, step = .5) { // hairline gaps between slabs (door thresholds) borrow the floor next to them
+  let b = floor1(x, z, feet, step); if (b === -Infinity) for (let i = 0; i < 8; i++) b = Math.max(b, floor1(x + .2 * Math.cos(i * .785), z + .2 * Math.sin(i * .785), feet, step)); return b;
+}
+function floor1(x, z, feet, step) { // highest surface not more than one step above the feet
   let best = -Infinity;
   for (const s of SURF) { if (x < s.b[0] || x > s.b[1] || z < s.b[2] || z > s.b[3]) continue; const y = s.f ? s.f(x, z) : s.y; if (y === null || y > feet + step || y <= best) continue; if (inPoly(s.p, x, z) && !s.h.some(h => inPoly(h, x, z))) best = y; }
   if (!inPoly(OUTM, x, z)) { const g = groundH(x, z); if (g <= feet + step && g > best) best = g; }
@@ -169,7 +172,8 @@ function wall(w, st) {
       bar(o.s0, o.s0 + .05, o.y0, o.y1, Math.min(t + .02, .16)); bar(o.s1 - .05, o.s1, o.y0, o.y1, Math.min(t + .02, .16)); bar(o.s0, o.s1, o.y1 - .05, o.y1, Math.min(t + .02, .16));
       if (ext) { bar(o.s0 - .16, o.s1 + .16, o.y1, o.y1 + .2, .06, side * t / 2, 'blue'); bar(o.s0 - .15, o.s0, st.y0, o.y1, .05, side * t / 2, 'blue'); bar(o.s1, o.s1 + .15, st.y0, o.y1, .05, side * t / 2, 'blue'); const q = pt(o.s0 - .45, side * (t / 2 + .1), st.y0 + 2.15); LANTERNS.push(q); }
       const W2 = W - .1, n = o.ty === 'D' ? 2 : 1, c = pt((o.s0 + o.s1) / 2, 0, st.y0);
-      for (let i = 0; i < n; i++) { const hinge = i ? o.s1 - .05 : o.s0 + .05; const q = pt(hinge, 0, st.y0); DOORS.push({ x: q.x, y: q.y, z: q.z, ang: i ? ang + Math.PI : ang, w: W2 / n, h: o.y1 - st.y0 - .06, glass: ext > 0 || o.ty === 'D', dir: i ? -1 : 1, cx: c.x, cz: c.z, l: st.lvl, open: 0 }); }
+      for (let i = 0; i < n; i++) { const hinge = i ? o.s1 - .05 : o.s0 + .05; const q = pt(hinge, 0, st.y0); DOORS.push({ x: q.x, y: q.y, z: q.z, ang: i ? ang + Math.PI : ang, w: W2 / n, h: o.y1 - st.y0 - .06, glass: ext > 0 || o.ty === 'D', dir: i ? -1 : 1, cx: c.x, cz: c.z, half: W / 2, l: st.lvl, open: 0 }); }
+      if (ext && st.lvl === 0) bar(o.s0, o.s1, st.y0 - .06, st.y0 + .012, t + .3, 0, 'xstone');
     } else if (o.ty === 'h') { bar(o.s0 - .05, o.s1 + .05, o.y0 - .04, o.y0 + .02, t + .4, 0, 'wood'); }
   }
 }
@@ -188,7 +192,7 @@ function skirt(m, p, y0, y1, solid) { // vertical faces round a polygon
 }
 function buildFloors() {
   for (const s of SLABS) { const p = PM(s.p), h = (s.h || []).map(k => PM(HOLE[k])); flat(s.m, p, s.y, h); surface(p, s.y, h); h.forEach(q => { const r = [...q].reverse(); r.forEach((a, i) => { const b = r[(i + 1) % r.length]; for (const [u, v] of [[a, b], [b, a]]) quad('i', V3(u[0], s.y - .3, u[1]), V3(v[0], s.y - .3, v[1]), V3(v[0], s.y, v[1]), V3(u[0], s.y, u[1])); }); }); }
-  for (const c of CEILS) flat('ceil', PM(c.p), c.y, (c.h || []).map(k => PM(HOLE[k])), true);
+  for (const c of CEILS) { flat('ceil', PM(c.p), c.y, (c.h || []).map(k => PM(HOLE[k])), true); if (c.side) { const r = PM(c.p); r.forEach((a, i) => { const b = r[(i + 1) % r.length]; for (const [u, v] of [[a, b], [b, a]]) quad('i', V3(u[0], c.side, u[1]), V3(v[0], c.side, v[1]), V3(v[0], c.y, v[1]), V3(u[0], c.y, u[1])); }); } }
   for (const s of LANDINGS) { const p = PM(s.p); flat(s.m === 'stone' ? 'xstone' : s.m, p, s.y); surface(p, s.y); skirt(s.m === 'deck' ? 'xbrick' : 'xstone', p, -.1, s.y); }
   for (const r of ROOMS) if (r.fm && !r.out) { let g = PM(r.q), h = r.l === 2 ? [PM(HOLE.B)] : []; flat(r.fm, g, r.y + .018, []); }
 }
@@ -287,7 +291,11 @@ function buildStairs() {
   rail([477, 234], [490, 234], 3.2); rail([347, 214], [347, 236], 3.2); rail([347, 236], [364, 236], 3.2); rail([208, 556], [208, 586], 4.1); rail([180, 556], [208, 556], 4.1); rail([171, 551.3], [171, 537.6], 1.2, 'iframe', .01);
   // terrace balustrade: glass with steel posts
   const gr = (a, b) => { const p = P(...a), q = P(...b), L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.round(L / 1.6)), yaw = -Math.atan2(q[1] - p[1], q[0] - p[0]); for (let i = 0; i <= n; i++) box('frame', .05, 1, .05, p[0] + (q[0] - p[0]) * i / n, 1.7, p[1] + (q[1] - p[1]) * i / n, yaw); box('frame', L, .045, .06, (p[0] + q[0]) / 2, 2.2, (p[1] + q[1]) / 2, yaw); quad('glass', V3(p[0], 1.28, p[1]), V3(q[0], 1.28, q[1]), V3(q[0], 2.15, q[1]), V3(p[0], 2.15, p[1])); collider((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, -yaw, L / 2, .05, 0, 2.2); };
-  gr([274, 322], [331, 322]); gr([331, 322], [339.5, 549]); gr([339.5, 549], [320, 550]); gr([320, 571], [324, 572]); gr([324, 572], [331, 692]); gr([331, 692], [290, 693.5]);
+  gr([274, 322], [331, 322]); gr([331, 322], [339.5, 549]); gr([339.5, 549], [320, 550]); gr([320, 571], [324, 572]); gr([325.2, 591], [327.7, 634]); gr([328.7, 650.5], [331, 692]);
+  // plaster lining of the nursing room, inside the old porch tower
+  { const a = P(375, 188.4), b = P(422, 232), y0 = 4.1, y1 = 6.3, two = (u, v) => { quad('i', V3(u[0], y0, u[1]), V3(v[0], y0, v[1]), V3(v[0], y1, v[1]), V3(u[0], y1, u[1])); quad('i', V3(v[0], y0, v[1]), V3(u[0], y0, u[1]), V3(u[0], y1, u[1]), V3(v[0], y1, v[1])); }; two([a[0], a[1]], [b[0], a[1]]); two([a[0], a[1]], [a[0], b[1]]); collider((a[0] + b[0]) / 2, a[1], 0, (b[0] - a[0]) / 2, .04, y0, y1); collider(a[0], (a[1] + b[1]) / 2, 0, .04, (b[1] - a[1]) / 2, y0, y1); }
+  // raised landing in Cinderella: closed below, railed above
+  rail([434.8, 217.5], [434.8, 229], 4.1); rail([424.6, 217.5], [434.8, 217.5], 4.1); { const a = P(424.6, 217.5), b = P(434.8, 229), c = P(434.6, 247.5); box('i', b[0] - a[0], .7, b[1] - a[1], (a[0] + b[0]) / 2, 3.55, (a[1] + b[1]) / 2); collider((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0, (b[0] - a[0]) / 2, (b[1] - a[1]) / 2, 3.2, 3.9); collider(c[0], (b[1] + c[1]) / 2, 0, .03, (c[1] - b[1]) / 2, 3.2, 5); } gr([331, 692], [290, 693.5]);
 }
 function buildWalls() {
   for (const st of WALLS) for (const w of st.w) wall(w, st);

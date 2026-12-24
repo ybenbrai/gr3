@@ -12,7 +12,7 @@ Open `index.html` in Chrome (tested). Other recent browsers with WebGL 2 should 
 
 - Layout: the three GR3 floor plans
 - Footprint and surroundings: © OpenStreetMap contributors (ODbL)
-- Roof and ground heights, garden and parking layout: Service public de Wallonie, LiDAR 2021-2022 and latest orthophoto
+- Roof and ground heights, garden and parking layout: Service public de Wallonie, LiDAR 2021-2022 and orthophotos from 2021 to 2026
 - People and their movement: Microsoft Rocketbox avatars (MIT, © 2020 Microsoft)
 - Recorded sounds: OpenGameArt contributors (CC0)
 - Materials, skies, leaves and some furniture: Poly Haven (CC0). Font: Caveat (OFL). Engine: three.js (MIT)

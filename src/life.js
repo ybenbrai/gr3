@@ -27,6 +27,8 @@ async function loadPeople(progress) {
   await Promise.all(Object.entries(PEOPLE.a).map(async ([k, v]) => {
     const c = (await L.parseAsync(un(v), '')).animations[0], root = c.tracks.find(t => /Pelvis\.position$/.test(t.name) || /^Bip01\.position$/.test(t.name)), keep = [];
     for (const t of c.tracks) { const node = t.name.split('.')[0]; if (t.name.endsWith('.scale') || /Footsteps|Helper|Nub$/.test(node)) continue; if (t.name.endsWith('.position') && !/^(Bip01|Bip01_Pelvis)$/.test(node)) continue; keep.push(t); }
+    // the recorded walk travels forward: keep the body sway, take the travel out, and walk at exactly that speed
+    for (const t of keep) if (t.name.endsWith('.position') && k.endsWith('walk')) { const v = t.values, n = t.times.length, T = t.times[n - 1], D = [0, 1, 2].map(a => v[(n - 1) * 3 + a] - v[a]); for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) v[i * 3 + a] -= D[a] * t.times[i] / T; const d = Math.hypot(...D); if (d > .3) c.speed = d / T; }
     c.tracks = keep; clips[k] = c;
   }));
   let n = 0; const all = Object.entries(PEOPLE.p);
@@ -39,9 +41,9 @@ async function loadPeople(progress) {
 }
 function person(kind, act, x, y, z, ry, out, extra = {}) {
   const src = PEEPS[kind], o = THREE.SkeletonUtils.clone(src.scene); o.traverse(m => { m.matrixAutoUpdate = true; if (!m.isMesh) return; const q = /opacity/.test(m.material.name) ? 'opacity' : /head/.test(m.material.name) ? 'head' : 'body'; m.material = src.mats[q + (out ? 'x' : 'i')]; m.frustumCulled = false; m.receiveShadow = true; });
-  const g = new THREE.Group(); g.add(o); g.position.set(x, y, z); g.rotation.y = ry;
+  if (act !== 'sit') y = Math.max(y, floorAt(x, z, y + .5)); const g = new THREE.Group(); g.add(o); g.position.set(x, y, z); g.rotation.y = ry;
   const blob = new THREE.Mesh(BLOB.g, BLOB.m); blob.position.y = .025; blob.renderOrder = 2; blob.userData.noAO = 1; blob.scale.setScalar(act === 'sit' ? 0 : 1); g.add(blob);
-  const mx = new THREE.AnimationMixer(o), acts = {}; for (const a of new Set([act, act === 'walk' ? 'idle' : act])) { acts[a] = mx.clipAction(PEEPS.clips[src.sex + '_' + a]); acts[a].play(); acts[a].setEffectiveWeight(a === act ? 1 : 0); } mx.setTime(rnd() * 12);
+  const mx = new THREE.AnimationMixer(o), acts = {}; for (const a of new Set([act, act === 'walk' ? 'idle' : act])) { acts[a] = mx.clipAction(PEEPS.clips[src.sex + '_' + a]); if (a !== 'walk') acts[a].setLoop(THREE.LoopPingPong, Infinity); acts[a].play(); acts[a].setEffectiveWeight(a === act ? 1 : 0); } mx.setTime(rnd() * 12);
   const p = { g, mx, acts, act, x, y, z, ry, acc: 1, outdoor: out, ...extra }; CREW.push(p); return p;
 }
 const BLOB = {};
@@ -52,10 +54,10 @@ function placePeople() {
   const seats = [...INST.values()].filter(v => /^chair[ABT]$/.test(v.name)).flatMap(v => v.a).map(c => ({ c, r: ROOMS.find(r => !r.out && Math.abs(r.y - c[1]) < .3 && inPoly(PM(r.q), c[0], c[2])) })).filter(s => s.r), by = new Map(); for (const s of seats) (by.get(s.r) || by.set(s.r, []).get(s.r)).push(s.c);
   for (const [r, a] of by) { const want = r.k === 'reception' ? 1 : /Sauron/.test(r.n) ? 2 : /^(meet|meetL)$/.test(r.k) ? 0 : r.k === 'office' ? 1 : a.length > 5 ? 2 : a.length > 1 ? 1 : 0; for (let i = 0; i < want; i++) { const c = a[Math.floor((i + .35) * a.length / want)]; person(next(), 'sit', c[0], c[1] - .03, c[2], c[3] + Math.PI, false); } }
   const at = (kind, act, px, py, y, deg, out) => { const [x, z] = P(px, py); return person(kind, act, x, y, z, deg * Math.PI / 180, out); };
-  at('Female_Adult_08', 'talk', 575, 300, 0, 80, true); at('Male_Adult_11', 'idle', 587, 299, 0, -95, true); at('Male_Adult_08', 'talk', 512, 226, 0, 20, false); at('Female_Adult_01', 'idle', 517, 239, 0, 195, false);
+  at('Female_Adult_08', 'talk', 575, 300, 0, 80, true); at('Male_Adult_11', 'idle', 587, 299, 0, -95, true); at('Male_Adult_08', 'talk', 847, 580, 0, 0, false); at('Female_Adult_01', 'idle', 848, 592, 0, 180, false);
   at('Male_Adult_16', 'talk', 236, 452, 1.2, 100, false); at('Female_Adult_09', 'idle', 249, 455, 1.2, -80, false); at('Chef_Female_01', 'idle', 236, 734, 1.2, 0, false);
   // walkers go back and forth along these plan points
-  for (const [k, pts, out] of WALKS) { const w = pts.map(([a, b]) => P(a, b)); person(k, 'walk', w[0][0], 0, w[0][1], 0, out, { way: w, i: 1, d: 1, pause: 0, sp: 1.4 }); }
+  for (const [k, pts, out] of WALKS) { const w = pts.map(([a, b]) => P(a, b)); person(k, 'walk', w[0][0], 0, w[0][1], 0, out, { way: w, i: 1, d: 1, pause: 0, sp: PEEPS.clips[PEEPS[k].sex + '_walk'].speed || 1.3 }); }
 }
 const WALKS = [['Male_Adult_02', [[398, 292], [404, 480], [410, 680]], true], ['Female_Adult_05', [[475, 282], [560, 284], [672, 286]], true], ['Male_Adult_08', [[812, 700], [700, 705], [545, 712]], false], ['Female_Adult_08', [[781, 480], [779, 400], [777, 312]], false], ['Male_Adult_16', [[470, 678], [600, 668], [760, 660]], true]];
 function crew(dt) {
@@ -63,15 +65,15 @@ function crew(dt) {
   for (const p of CREW) {
     if (p.way) {
       const near = Math.hypot(G.x - p.x, G.z - p.z) < 1.15 && Math.abs(G.y - p.y) < 1.5; const w = p.way[p.i], dx = w[0] - p.x, dz = w[1] - p.z, d = Math.hypot(dx, dz); let v = 0;
-      if (p.pause > 0) p.pause -= dt; else if (!near) { v = 1; if (d < .12) { if (p.i + p.d < 0 || p.i + p.d >= p.way.length) { p.d *= -1; p.pause = 3 + Math.random() * 5; } p.i += p.d; } else { p.x += dx / d * p.sp * dt; p.z += dz / d * p.sp * dt; const a = Math.atan2(dx, dz); let e = a - p.ry; e = Math.atan2(Math.sin(e), Math.cos(e)); p.ry += e * Math.min(1, dt * 5); } }
-      p.v = (p.v || 0) + (v - (p.v || 0)) * Math.min(1, dt * 7); p.acts.walk.setEffectiveWeight(p.v); p.acts.idle.setEffectiveWeight(1 - p.v); p.g.position.set(p.x, p.y, p.z); p.g.rotation.y = p.ry;
+      if (p.pause > 0) p.pause -= dt; else if (!near) { v = 1; if (d < .12) { if (p.i + p.d < 0 || p.i + p.d >= p.way.length) { p.d *= -1; p.pause = 3 + Math.random() * 5; } p.i += p.d; } else { const mv = Math.min(d, p.sp * dt * (p.v || 0)); p.x += dx / d * mv; p.z += dz / d * mv; const a = Math.atan2(dx, dz); let e = a - p.ry; e = Math.atan2(Math.sin(e), Math.cos(e)); p.ry += e * Math.min(1, dt * 5); } }
+      p.v = (p.v || 0) + (v - (p.v || 0)) * Math.min(1, dt * 7); p.acts.walk.setEffectiveWeight(p.v); p.acts.idle.setEffectiveWeight(1 - p.v); const fy = floorAt(p.x, p.z, p.y + .1); if (fy > -9) p.y += (fy - p.y) * Math.min(1, dt * 10); p.g.position.set(p.x, p.y, p.z); p.g.rotation.y = p.ry;
     }
     const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz, (p.y + 1 - cy) * 2.5), vis = d < (p.outdoor ? 42 : 15) && (d < 3 || dx * fx + dz * fz > .42 * Math.hypot(dx, dz)) && (!p.outdoor || p.way || !G.rain);
     // hidden people leave the scene, so their bones cost nothing
     if (vis !== !!p.g.parent) vis ? scene.add(p.g) : scene.remove(p.g); p.g.visible = vis;
     if (!vis) { p.acc += dt; continue; } p.acc += dt; if (p.acc > (d > 16 ? .1 : d > 9 ? .045 : 0)) { p.mx.update(Math.min(p.acc, .2)); p.acc = 0; }
-    // you cannot walk through a standing colleague
-    if (p.act !== 'sit' && G.mode === 'play' && Math.abs(G.y - p.y) < 1) { const ex = G.x - p.x, ez = G.z - p.z, e = Math.hypot(ex, ez); if (e < .5 && e > .01) { const [x, z] = resolve(p.x + ex / e * .5, p.z + ez / e * .5, G.y), f = floorAt(x, z, G.y); if (Math.abs(f - G.y) < .5) { G.x = x; G.z = z; } } }
+    // you cannot walk through a standing colleague; walkers stop and let you squeeze past
+    if (!p.way && p.act !== 'sit' && G.mode === 'play' && Math.abs(G.y - p.y) < 1) { const ex = G.x - p.x, ez = G.z - p.z, e = Math.hypot(ex, ez); if (e < .5 && e > .01) { const [x, z] = resolve(p.x + ex / e * .5, p.z + ez / e * .5, G.y), f = floorAt(x, z, G.y); if (Math.abs(f - G.y) < .5) { G.x = x; G.z = z; } } }
   }
 }
 
@@ -104,3 +106,15 @@ function ambience() { // muffled indoors
 }
 let stepN = 0;
 function stepSound(v) { const r = G.room, s = r && !r.out ? /carpet|oak/.test(r.fm || 'oak') || r.y > 2 ? 'wood' : 'stone' : inPoly(PM(COURT), G.x, G.z) || Math.hypot(G.x, G.z) < 60 ? 'stone' : 'grass'; return play(s + (stepN++ % 4), v); }
+
+/* ---------- wheelchair lift by the terrace steps ---------- */
+let liftM, liftGate;
+function buildLift() {
+  const [x0, y0, x1, y1] = LIFT.q, a = P(x0, y0), b = P(x1, y1), w = b[0] - a[0], d = b[1] - a[1], cx = (a[0] + b[0]) / 2, cz = (a[1] + b[1]) / 2; liftM = new THREE.Group(); const add = (m, W, H, D, x, y, z, g = liftM) => { const e = new THREE.Mesh(bx(W, H, D), MAT[m]); e.position.set(x, y, z); e.castShadow = !MAT[m].transparent; e.receiveShadow = true; g.add(e); };
+  add('zinc', w, .06, d, 0, -.02, 0); for (const s of [-1, 1]) { add('glass', w - .1, .8, .015, 0, .55, s * (d / 2 - .03)); add('frame', w, .05, .05, 0, 1, s * (d / 2 - .03)); for (const e of [-1, 1]) add('frame', .05, 1, .05, e * (w / 2 - .03), .5, s * (d / 2 - .03)); } add('xdark', .12, .3, .05, .2, 1.05, d / 2 - .06); add('yellow', .04, .04, .06, .2, 1.1, d / 2 - .07);
+  liftM.position.set(cx, .04, cz); scene.add(liftM); box('zinc', .16, 2.5, .3, cx, 1.25, b[1] + .16); box('blue', .3, .02, .3, cx, 2.5, b[1] + .16); collider(cx, b[1] + .16, 0, .1, .16, 0, 2.5);
+  surface([[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]], () => LIFT.y); for (const z of [a[1] + .02, b[1] - .02]) collider(cx, z, 0, w / 2, .03, 0, 2.2);
+  liftGate = new THREE.Group(); add('frame', .05, .05, d, 0, 1, 0, liftGate); add('frame', .05, .05, d, 0, .15, 0, liftGate); for (let i = 0; i <= 8; i++) add('frame', .02, .85, .02, 0, .57, -d / 2 + d * i / 8, liftGate); liftGate.position.set(a[0] - .06, 1.2, cz); scene.add(liftGate); collider(a[0] - .06, cz, 0, .03, d / 2, 1.2, 2.2); LIFT.gate = COL.at(-1); LIFT.c = [cx, cz, w, d];
+}
+function moveLift(dt) { const e = LIFT.to - LIFT.y; if (e) { LIFT.y += Math.sign(e) * Math.min(Math.abs(e), dt * .4); if (Math.abs(LIFT.to - LIFT.y) < .001) LIFT.y = LIFT.to; } const up = LIFT.y > 1.19; LIFT.gate.y1 = up ? -9 : 2.2; liftGate.visible = !up; liftM.position.y = LIFT.y + .04; }
+function liftUse() { const [x, z, w, d] = LIFT.c, on = Math.abs(G.x - x) < w / 2 && Math.abs(G.z - z) < d / 2 && Math.abs(G.y - LIFT.y) < .3; if (LIFT.y !== LIFT.to) return null; if (on) return [LIFT.y > .6 ? 'Lift down' : 'Lift up', () => { LIFT.to = LIFT.y > .6 ? 0 : 1.2; }]; const here = G.y > .7 ? 1.2 : 0; return Math.hypot(G.x - x, G.z - z) < 1.7 && here !== LIFT.y ? ['Call the lift', () => { LIFT.to = here; }] : null; }
