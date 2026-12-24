@@ -1,0 +1,9 @@
+{
+  // Cloudflare: "npx wrangler deploy" puts the game and the online part on your account
+  "name": "gr3",
+  "main": "server/worker.js",
+  "compatibility_date": "2026-01-01",
+  "assets": { "directory": "./", "binding": "ASSETS", "run_worker_first": ["/ws"] },
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+}

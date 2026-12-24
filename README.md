@@ -9,7 +9,19 @@ Open `index.html` in Chrome (tested). Other recent browsers with WebGL 2 should 
 - `src/roads.js`: public roads, village, cars, traffic
 - `src/life.js`: baked indoor light, people, rain, recorded sounds
 - `src/play.js`: driving, talking, the Duck Attack arcade game
+- `src/folk.js`: Youssef, Wajih, the swimmer, the man in the kitchen, Cécile, and the rusty car
+- `src/boss.js`: Fabien. How he finds his way, what he can see, and the chase
+- `src/online.js`: other players
+- `server/worker.js`, `wrangler.jsonc`: the online part, for Cloudflare
 - `src/game.js`: movement, light, sound, map, tasks
+
+## Playing together
+
+The game runs alone when there is no server. To let everybody who opens the site meet, it has to run as a Cloudflare Worker, because static hosting alone cannot pass messages between players:
+
+    npx wrangler deploy
+
+The `name` in `wrangler.jsonc` must be the name of your Worker. Nothing is stored. The names people type are shown to every other visitor.
 
 ## Sources
 
@@ -17,7 +29,7 @@ Open `index.html` in Chrome (tested). Other recent browsers with WebGL 2 should 
 - Footprint, public roads and village buildings: © OpenStreetMap contributors (ODbL). `assets/roads.js` is derived from it and is under the same licence. House heights and looks are estimates
 - Car: Blender "Car Demo" by Mike Pan (CC0), simplified, without badges, and reshaped in `src/roads.js` into five bodies
 - Roof and ground heights, garden and parking layout: Service public de Wallonie, LiDAR 2021-2022 and orthophotos from 2021 to 2026
-- People and their movement: Microsoft Rocketbox avatars (MIT, © 2020 Microsoft)
+- People and their movement: Microsoft Rocketbox avatars (MIT, © 2020 Microsoft). Some clothes, colours and hair were changed for this game
 - Recorded sounds: OpenGameArt contributors (CC0)
 - Materials, skies, leaves and some furniture: Poly Haven (CC0). Font: Caveat (OFL). Engine: three.js (MIT)
 

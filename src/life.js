@@ -30,7 +30,7 @@ async function loadPeople(progress) {
     const c = (await L.parseAsync(un(v), '')).animations[0], root = c.tracks.find(t => /Pelvis\.position$/.test(t.name) || /^Bip01\.position$/.test(t.name)), keep = [];
     for (const t of c.tracks) { const node = t.name.split('.')[0]; if (t.name.endsWith('.scale') || /Footsteps|Helper|Nub$/.test(node)) continue; if (t.name.endsWith('.position') && !/^(Bip01|Bip01_Pelvis)$/.test(node)) continue; keep.push(t); }
     // the recorded walk travels forward: keep the body sway, take the travel out, and walk at exactly that speed
-    for (const t of keep) if (t.name.endsWith('.position') && k.endsWith('walk')) { const v = t.values, n = t.times.length, T = t.times[n - 1], D = [0, 1, 2].map(a => v[(n - 1) * 3 + a] - v[a]); for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) v[i * 3 + a] -= D[a] * t.times[i] / T; const d = Math.hypot(...D); if (d > .3) c.speed = d / T; }
+    for (const t of keep) if (t.name.endsWith('.position') && /(walk|run)$/.test(k)) { const v = t.values, n = t.times.length, T = t.times[n - 1], D = [0, 1, 2].map(a => v[(n - 1) * 3 + a] - v[a]); for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) v[i * 3 + a] -= D[a] * t.times[i] / T; const d = Math.hypot(...D); if (d > .3) c.speed = d / T; }
     c.tracks = keep; clips[k] = c;
   }));
   let n = 0; const all = Object.entries(PEOPLE.p);
@@ -51,7 +51,7 @@ function person(kind, act, x, y, z, ry, out, extra = {}) {
 const BLOB = {};
 function placePeople() {
   { const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d'), r = q.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(0,0,0,.55)'); r.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = r; q.fillRect(0, 0, 64, 64); BLOB.g = new THREE.PlaneGeometry(.95, .95).rotateX(-Math.PI / 2); BLOB.m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }); }
-  const K = Object.keys(PEEPS).filter(k => k !== 'clips' && !/Chef/.test(k)); let n = 0; const next = () => K[n++ * 5 % K.length];
+  const K = Object.keys(PEEPS).filter(k => !SPECIAL.test(k)); let n = 0; const next = () => K[n++ * 5 % K.length];
   // people at their desks: a spread of the task chairs, always one at reception and two in the stand-up room
   const seats = [...INST.values()].filter(v => /^chair[ABT]$/.test(v.name)).flatMap(v => v.a).map(c => ({ c, r: ROOMS.find(r => !r.out && Math.abs(r.y - c[1]) < .3 && inPoly(PM(r.q), c[0], c[2])) })).filter(s => s.r), by = new Map(); for (const s of seats) (by.get(s.r) || by.set(s.r, []).get(s.r)).push(s.c);
   for (const [r, a] of by) { const want = r.k === 'reception' ? 1 : /Sauron/.test(r.n) ? 2 : /^(meet|meetL)$/.test(r.k) ? 0 : r.k === 'office' ? 1 : a.length > 5 ? 2 : a.length > 1 ? 1 : 0; for (let i = 0; i < want; i++) { const c = a[Math.floor((i + .35) * a.length / want)]; person(next(), 'sit', c[0], c[1] - .03, c[2], c[3] + Math.PI, false); } }
@@ -65,6 +65,7 @@ const WALKS = [['Male_Adult_02', [[398, 292], [404, 480], [410, 680]], true], ['
 function crew(dt) {
   const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z, fx = -Math.sin(G.yaw), fz = -Math.cos(G.yaw);
   for (const p of CREW) {
+    if (p.boss || p.net || p.self) continue; // these are moved in boss.js, online.js and folk.js
     if (p.way) {
       const near = Math.hypot(G.x - p.x, G.z - p.z) < 1.15 && Math.abs(G.y - p.y) < 1.5; const w = p.way[p.i], dx = w[0] - p.x, dz = w[1] - p.z, d = Math.hypot(dx, dz); let v = 0;
       const stop = d > .1 && carInWay(p.x + dx / d * .7, p.z + dz / d * .7, p.y);
