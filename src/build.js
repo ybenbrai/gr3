@@ -109,7 +109,7 @@ function surface(p, y, h = []) {
 let OUTM; // building outline in metres
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function groundH(x, z) { // terrain, from the LiDAR survey: higher to the west, dropping to the road in the north
-  const px = x / S + OX, py = z / S + OY; return 1.2 * ss(258, 150, px) + 1.0 * ss(110, -420, px) - .75 * ss(165, 60, py) * ss(-100, 300, px) - .5 * ss(960, 1300, px);
+  const px = x / S + OX, py = z / S + OY; const far = ss(26, 48, Math.abs(z)); /* steep beside the raised west wing, a long gentle slope where people drive */ return 1.2 * ss(258 + 90 * far, 150 - 330 * far, px) + 1.0 * ss(110, -420, px) - .75 * ss(165, 60, py) * ss(-100, 300, px) - .5 * ss(960, 1300, px);
 }
 function floorAt(x, z, feet, step = .5) { // hairline gaps between slabs (door thresholds) borrow the floor next to them
   let b = floor1(x, z, feet, step); if (b === -Infinity) for (let i = 0; i < 8; i++) b = Math.max(b, floor1(x + .2 * Math.cos(i * .785), z + .2 * Math.sin(i * .785), feet, step)); return b;

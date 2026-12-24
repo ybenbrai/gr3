@@ -85,8 +85,22 @@ function bossThink(dt) { // FB.know: the last place he saw or heard somebody. He
   FB.say -= dt; if (FB.see && FB.say < 0) { FB.shout++; FB.say = SHOUTS[FB.shout % SHOUTS.length] === AI ? 6 : 2.8; }
 }
 function bossHome() { const [x, z] = P(402, 420); Object.assign(FB, { x, z, y: floorAt(x, z, 1), path: null, see: false, know: null, notice: 0, search: 0, lost: 9, sp: 0, say: 1 }); }
-function speak(text, vol, lang = 'en', her, mad) { if (G.mute || vol < .05 || !window.speechSynthesis) return; const V = speechSynthesis.getVoices().filter(v => v.localService && v.lang.toLowerCase().startsWith(lang)), v = V.find(v => (her ? /Samantha|Karen|Moira|Tessa|Zira|Hazel/i : /Daniel|Alex|Fred|David|Thomas|Jacques|\bMale/i).test(v.name)) || V[0]; if (!v) return; speechSynthesis.cancel(); const ai = text === AI; // each A.I. is said on its own, as two letters: in one breath it turns into "yayaya"
-  for (const [i, t] of (ai ? Array(6).fill('A.I.') : mad ? ['Heh heh heh heh heh!', text.replace(/^He he he\W*/, '')] : [text]).entries()) { const u = new SpeechSynthesisUtterance(t); u.voice = v; u.lang = v.lang; u.pitch = ai ? .45 - i * .07 : mad ? i ? .5 : 1.5 : .8; u.rate = ai ? .85 : mad ? i ? .9 : 1.25 : 1.05; u.volume = Math.min(1, vol); speechSynthesis.speak(u); } } // only voices that live on this computer
+const SAY = { q: [], now: null, mao: false, wait: 0 }; if (window.speechSynthesis) speechSynthesis.getVoices(); // the first call only starts loading them
+function speak(text, vol, lang = 'en', her, mad, again = 0) { // only voices that live on this computer
+  if (G.mute || vol < .05) return; const S = window.speechSynthesis, V = S ? S.getVoices().filter(v => v.localService && v.lang.toLowerCase().startsWith(lang)) : [];
+  if (SAY.mao && (SAY.now || SAY.q.length) && !mad && SHOUTS.includes(text)) return; // Fabien does not shout MAO down
+  if (S && !S.getVoices().length && again < 8) { clearTimeout(SAY.wait); SAY.wait = setTimeout(() => speak(text, vol, lang, her, mad, again + 1), 250); return; }
+  const pick = re => V.find(v => re.test(v.name)), v = (mad ? pick(/^Grandpa/i) || pick(/Ralph|Fred|Albert/i) : null) || pick(her ? /Samantha|Karen|Moira|Tessa|Zira|Hazel/i : /Daniel|Alex|Fred|David|Thomas|Jacques|\bMale/i) || V[0]; if (!v) { if (mad) laugh(); return; }
+  const ai = text === AI, lines = ai ? Array(6).fill('A.I.') : mad ? ['Heh heh heh heh heh!', text.replace(/^He he he\W*/, '')] : [text]; // each A.I. is said on its own, as two letters: in one breath it turns into "yayaya"
+  SAY.mao = !!mad; SAY.q = lines.map((t, i) => { const u = new SpeechSynthesisUtterance(t); u.voice = v; u.lang = v.lang; u.pitch = ai ? .45 - i * .07 : mad ? i ? .75 : 1.35 : .8; u.rate = ai ? .85 : mad ? i ? .95 : 1.25 : 1.05; u.volume = Math.min(1, vol); return u; }); sayNext();
+}
+function sayNext() { // one at a time: stopping a voice that is just starting can silence the browser for good, so the word being said is finished and the rest is dropped
+  if (SAY.now || !SAY.q.length) return; const u = SAY.now = SAY.q.shift(), done = () => { if (SAY.now !== u) return; clearTimeout(t); SAY.now = null; sayNext(); }, t = setTimeout(() => { if (SAY.now !== u) return; speechSynthesis.cancel(); setTimeout(done, 400); }, 9000 + u.text.length * 100);
+  u.onend = u.onerror = done; speechSynthesis.speak(u);
+}
+function laugh() { // without any voice on the device MAO at least laughs
+  if (!AC) return; for (let i = 0; i < 6; i++) { const t = AC.currentTime + i * .19, o = AC.createOscillator(), g = AC.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(210 - i * 13, t); o.frequency.exponentialRampToValueAtTime(140 - i * 9, t + .13); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.5, t + .025); g.gain.exponentialRampToValueAtTime(.001, t + .15); for (const [f, q] of [[560, 6], [1750, 9]]) { const b = AC.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; o.connect(b).connect(g); } g.connect(master); o.start(t); o.stop(t + .17); }
+}
 function boss(dt) {
   if (!FB.p) return; navGrow(G.mode === 'title' ? 6 : 3); const mine = bossHost() === NET.id;
   if (G.mode === 'play' && !G.dead && !FB.off && G.grace > 0) { G.grace -= dt; if (G.grace <= 0) toast('Fabien is looking for you', TOUCH ? 'Get out of his sight and hide. The down arrow makes you crouch.' : 'Get out of his sight and hide. Hold C to crouch.'); }

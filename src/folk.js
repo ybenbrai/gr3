@@ -79,7 +79,7 @@ function hamza() {
   const hood = new THREE.BufferGeometry(); hood.setAttribute('position', new THREE.Float32BufferAttribute(P0, 3)); hood.setIndex(ix); hood.computeVertexNormals(); const rim = [], [z0, rx0, ry0, y0] = rings[0]; for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), low = Math.max(0, -q); rim.push(V3(rx0 * c * (1 + .1 * low), y0 + ry0 * q * (1 + .1 * low), z0 - .018 * low)); }
   const bare = q => { q = q.index ? q.toNonIndexed() : q; q.deleteAttribute('uv'); return q; }; wear('Hamza', head, 'hood', THREE.BGU.mergeGeometries([bare(hood), bare(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rim, true), 64, .0085, 6, true)), bare(new THREE.TorusGeometry(.088, .03, 10, 30).scale(1.12, 1, 1).rotateX(Math.PI / 2 + .22).translate(0, 1.515, .012))]), { color: '#0d0d0f', roughness: .95, side: 2 }, v => v.y > 1.56 ? [['Head', 1]] : [['Neck', .5], ['Spine2', .5]]);
 }
-/* the duck man: bald, glasses, an orange goatee, a green shirt */
+/* MAO, the duck man: bald, glasses, an orange goatee, a green shirt */
 function duckman() {
   const src = PEEPS.Swimmer, sc = THREE.SkeletonUtils.clone(src.scene), mats = { ...src.mats }; sc.traverse(m => { if (m.isMesh) m.geometry = m.geometry.clone(); }); PEEPS.Duckman = { scene: sc, mats, sex: 'm' };
   const im = src.mats.headx.map.image, W = im.width, c = document.createElement('canvas'); c.width = c.height = W; const g = c.getContext('2d'); g.drawImage(im, 0, 0, W, W); let sd = 5; const rand = () => (sd = sd * 16807 % 2147483647) / 2147483647, k = W / 500;
@@ -178,7 +178,7 @@ function folk(dt) {
 }
 const waterY = () => water ? water.getWorldPosition(_c).y + (water.geometry.boundingBox || (water.geometry.computeBoundingBox(), water.geometry.boundingBox)).max.y : -.2;
 
-/* ---------- people who pop up bottom right: Cécile after every knock with a car, the duck man after every duck ---------- */
+/* ---------- people who pop up bottom right: Cécile after every knock with a car, MAO after every duck ---------- */
 const CEC = { t: 0, n: 0, who: 'cec' }, POP = {};
 const DUCKTALK = ['He he he... Keep going, boy!', 'You think you will find them all, huh?', 'Mmmm... delicious!', 'I am not in danger, boy. I am the duck!', 'This duck is 99 percent pure rubber.', 'Hide it, quick! Fabien thinks they are for debugging.', 'Quack quack... Sorry. I was thinking out loud.', 'My wife asked about the ducks. I said: what ducks?', 'Say its name, boy. Say it! It is Kevin.', 'I had hair before I started looking for ducks.', 'Only one left! My hands are shaking!', 'All twelve! You are the king of the ducks now, boy!'];
 function popUp(kind, clip, scale, at, to) {
@@ -192,7 +192,7 @@ function cecileInit() {
 }
 function pop(who, name, text, small) { CEC.who = who; CEC.t = 5; const e = $('cec'); e.querySelector('b').textContent = name; e.querySelector('span').textContent = text; $('cect').textContent = small; e.classList.add('on'); }
 function cecile() { if (CEC.t > 0 && CEC.who === 'cec') { CEC.t = Math.max(CEC.t, 1.5); return; } CEC.n++; pop('cec', 'Cécile', 'That will be 1200 euro franchise!', CEC.n > 1 ? 'You owe me ' + (CEC.n * 1200).toLocaleString('en-GB') + ' euro now.' : ''); speak('That will be 1200 euro franchise!', 1, 'en', true); }
-function duckTalk(n) { const t = DUCKTALK[Math.min(n, DUCKTALK.length) - 1]; pop('duck', 'The duck man', t, ''); speak(t, 1, 'en', false, true); }
+function duckTalk(n) { const t = DUCKTALK[Math.min(n, DUCKTALK.length) - 1]; pop('duck', 'MAO', t, ''); speak(t, 1, 'en', false, true); }
 function cecileDraw(dt) { // drawn over the finished picture, bottom right
   if (CEC.t <= 0 || G.mode !== 'play') { if (CEC.t > 0 && G.mode !== 'pause') CEC.t = 0; if (CEC.t <= 0) $('cec').classList.remove('on'); return; } CEC.t -= dt; CEC.in = Math.min(1, 5 - CEC.t < .4 ? (5 - CEC.t) / .4 : CEC.t / .4); const Q = POP[CEC.who]; Q.mx.update(dt); if (CEC.who === 'duck') { const t = 5 - CEC.t, k = t < 2 ? Math.sin(t / 2 * Math.PI) : 0; Q.o.position.y = Math.abs(Math.sin(t * 17)) * .022 * k; Q.o.rotation.set(-.09 * k, Math.sin(t * 1.1) * .16, Math.sin(t * 8.5) * .035 * k); } // he shakes with laughter
   const low = innerHeight < 480, h = TOUCH ? low ? 190 : 210 : 290, w = h * .62, x = innerWidth - w - (TOUCH ? low ? 100 : 0 : 12), y = (TOUCH && !low ? 190 : 0) - (TOUCH && !low ? 0 : h * (1 - CEC.in)), X = TOUCH && !low ? x + w * (1 - CEC.in) : x, V = new THREE.Vector4(), R = renderer, ac = R.autoClear, sh = R.shadowMap.autoUpdate; R.getViewport(V); R.setRenderTarget(null); R.autoClear = false; R.shadowMap.autoUpdate = false; R.setViewport(X, y, w, h); R.setScissor(X, Math.max(0, y), w, h); R.setScissorTest(true); R.clearDepth(); R.render(Q.scene, Q.cam); R.setScissorTest(false); R.setViewport(V); R.autoClear = ac; R.shadowMap.autoUpdate = sh;

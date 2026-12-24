@@ -285,5 +285,5 @@ function buildTerrain() {
   for (let i = 0; i < 150; i++) { const a = rnd() * 6.283, r = rr(210, 330), x = Math.cos(a) * r, z = Math.sin(a) * r; if (z < -60 && x < 10 || nearRoad(x, z, 4)) continue; put(rnd() < .5 ? 'oakA' : 'oakB', x, groundH(x, z) - .2, z, rnd() * 6, rr(1, 1.7)); }
   for (const [x, y] of [[420, 480], [440, 540], [470, 505], [385, 600], [500, 400], [560, 372]]) { const [a, b] = P(...AE(x, y)); shrub(a, groundH(a, b) + .3, b, 1.1); }
   let k = 0; for (let i = 0; i < 26000 && k < 9000; i++) { const x = rr(-62, 62), z = rr(-55, 55); if (inPoly(OUTM, x, z) || isPaved(x, z) || isPaved(x + .3, z) || isPaved(x, z + .3) || nearRoad(x, z, .3)) continue; const s = rr(.7, 1.5); put('tuft', x, groundH(x, z) - .02, z, rnd() * 6, s); k++; }
-  buildRoads();
+  buildRoads(); buildSites();
 }
