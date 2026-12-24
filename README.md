@@ -15,7 +15,7 @@ Open `index.html` in Chrome (tested). Other recent browsers with WebGL 2 should 
 
 - Layout: the three GR3 floor plans
 - Footprint, public roads and village buildings: © OpenStreetMap contributors (ODbL). `assets/roads.js` is derived from it and is under the same licence. House heights and looks are estimates
-- Car: Blender "Car Demo" by Mike Pan (CC0), simplified and without badges
+- Car: Blender "Car Demo" by Mike Pan (CC0), simplified, without badges, and reshaped in `src/roads.js` into five bodies
 - Roof and ground heights, garden and parking layout: Service public de Wallonie, LiDAR 2021-2022 and orthophotos from 2021 to 2026
 - People and their movement: Microsoft Rocketbox avatars (MIT, © 2020 Microsoft)
 - Recorded sounds: OpenGameArt contributors (CC0)

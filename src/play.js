@@ -3,12 +3,12 @@
 /* ---------- driving ---------- */
 const FLEET = []; let engine;
 function buildFleet() { // every parked Odoo car can be taken; it leaves its instanced mesh the first time you get in
-  for (const v of INST.values()) if (v.name === 'carOdoo') v.a.forEach((a, i) => FLEET.push({ x: a[0], y: a[1], z: a[2], r: a[3], v: 0, steer: 0, set: v, i }));
+  for (const v of INST.values()) if (/^carOdoo/.test(v.name)) v.a.forEach((a, i) => FLEET.push({ x: a[0], y: a[1], z: a[2], r: a[3], v: 0, steer: 0, set: v, i }));
 }
 const carAxis = c => [Math.cos(c.r), -Math.sin(c.r)];
 function carHits(x, z, r, y) { // how many points of the outline touch something
-  const c = Math.cos(r), s = -Math.sin(r); let n = 0;
-  for (const a of [-1.95, -.95, 0, .95, 1.95]) for (const b of [-.66, .66]) { const px = x + c * a - s * b, pz = z + s * a + c * b, f = floorAt(px, pz, y + .1, .35), [rx, rz] = resolve(px, pz, y); if (f < y - .55 || Math.hypot(rx - px, rz - pz) > .015 || Math.hypot(px, pz) > 590) n++; }
+  const c = Math.cos(r), s = -Math.sin(r); let n = 0; const L = G.car ? KIND[G.car.set.name].coll[0] / 2.24 : 1;
+  for (const a of [-1.95 * L, -.95 * L, 0, .95 * L, 1.95 * L]) for (const b of [-.66, .66]) { const px = x + c * a - s * b, pz = z + s * a + c * b, f = floorAt(px, pz, y + .1, .35), [rx, rz] = resolve(px, pz, y); if (f < y - .55 || Math.hypot(rx - px, rz - pz) > .015 || Math.hypot(px, pz) > 590) n++; }
   for (const t of TR.c || []) { const dx = t.x - x, dz = t.z - z, u = dx * c + dz * s, w = -dx * s + dz * c; if (Math.abs(u) < 4.4 && Math.abs(w) < 1.9) n += 24.4 - Math.abs(u); } // counts more the deeper you are, so you can back out but not push through
   for (const p of CREW) if (!(p.outdoor && !p.way && G.rain) && Math.abs(p.y - y) < 1.2) { const dx = p.x - x, dz = p.z - z, u = dx * c + dz * s, w = -dx * s + dz * c; if (Math.abs(u) < 2.8 && Math.abs(w) < 1.35) n += 20; }
   return n;
@@ -22,7 +22,7 @@ function enterCar(c) {
     const b = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 2.7).rotateX(-Math.PI / 2), BLOB.m); b.position.y = .03; b.userData.noAO = 1; c.g.add(b); c.g.rotation.order = 'YXZ'; scene.add(c.g);
     c.set.cars.gone.add(c.i); sortCars(cam.position, true);
   }
-  freeCollider(c); c.g.traverse(m => m.castShadow = false); c.v = 0; c.steer = 0; c.out = 0; c.pitch ??= 0; G.car = c; G.yaw = c.r - HP; G.pitch = -.12; G.amp = 0; G.shadow = null; sfx('door', .5);
+  freeCollider(c); c.g.traverse(m => m.castShadow = false); c.v = 0; c.steer = 0; c.out = 0; c.pitch ??= 0; G.car = c; document.body.classList.add('driving'); G.yaw = c.r - HP; G.pitch = -.12; G.amp = 0; G.shadow = null; sfx('door', .5);
   if (AC && !engine) { const o = AC.createOscillator(), o2 = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(); o.type = 'sine'; o2.type = 'triangle'; f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g).connect(master); o.start(); o2.start(); engine = { o, o2, g }; }
   toast('Company car', TOUCH ? 'Left thumb drives, right thumb looks round.' : 'W A S D to drive, Space for the horn, E to get out.');
 }
@@ -30,15 +30,17 @@ function leaveCar(force) {
   const c = G.car; if (!c) return true; if (!force && Math.abs(c.v) > 1.5) return false; const [ax, az] = carAxis(c); let spot = null;
   collider(c.x, c.z, -c.r, 2.1, .9, c.y, c.y + 1.4); for (const [a, b] of [[.2, -1.35], [.2, 1.35], [-2.6, 0], [2.6, 0], [-1.5, -1.5], [-1.5, 1.5]]) { const x = c.x + ax * a - az * b, z = c.z + az * a + ax * b, [rx, rz] = resolve(x, z, c.y), f = floorAt(x, z, c.y + .2); if (Math.hypot(rx - x, rz - z) < .05 && Math.abs(f - c.y) < .5) { spot = [x, z, f]; break; } }
   if (!spot && !force) { freeCollider(c); toast('No room to get out here', 'Move the car a little.'); return false; }
-  c.v = 0; if (spot) Object.assign(G, { x: spot[0], z: spot[1], y: spot[2] }); Object.assign(G, { vy: 0, sx: 0, sz: 0, eye: G.y, car: null, shadow: null }); c.g.traverse(m => { if (m.isMesh) m.castShadow = m.material !== BLOB.m && !m.material.transparent; }); if (engine) engine.g.gain.value = 0; sfx('door', .5); return true;
+  c.v = 0; if (spot) Object.assign(G, { x: spot[0], z: spot[1], y: spot[2] }); Object.assign(G, { vy: 0, sx: 0, sz: 0, eye: G.y, car: null, shadow: null }); document.body.classList.remove('driving'); c.g.traverse(m => { if (m.isMesh) m.castShadow = m.material !== BLOB.m && !m.material.transparent; }); if (engine) engine.g.gain.value = 0; sfx('door', .5); return true;
 }
-function drive(dt) {
+const TOP = 50; // m/s: 180 km/h
+function drive(dt) { const n = Math.max(1, Math.ceil(Math.abs(G.car.v) * dt / .25)); for (let i = 0; i < n; i++) driveStep(dt / n); $('speed').innerHTML = '<b>' + Math.round(Math.abs(G.car.v) * 3.6) + '</b> km/h'; } // small steps, so a fast car cannot jump through a wall
+function driveStep(dt) {
   const c = G.car, k = G.keys; let go = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0), st = (k.KeyA || k.ArrowLeft ? 1 : 0) - (k.KeyD || k.ArrowRight ? 1 : 0); if (G.joy) { go = -G.joy[1]; st = -G.joy[0]; }
-  const brake = go * c.v < 0; c.v += go * (brake ? 11 : 4.5) * dt; if (!go) c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), 2.2 * dt); c.v = Math.max(-4, Math.min(13, c.v)); c.steer += (st - c.steer) * Math.min(1, dt * 6);
-  const r = c.r + c.v * Math.tan(c.steer * .6 / (1 + Math.abs(c.v) * .07)) / 2.64 * dt, [ax, az] = [Math.cos(r), -Math.sin(r)], x = c.x + ax * c.v * dt, z = c.z + az * c.v * dt;
+  const brake = go * c.v < 0; c.v += go * (brake ? 20 : go > 0 ? 9.5 * (1 - (c.v / TOP) ** 2) + .4 : 5) * dt; if (!go) c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), 2.2 * dt); const R = Math.hypot(c.x, c.z), [hx, hz] = carAxis(c), edge = (c.x * hx + c.z * hz) * c.v > 0 ? Math.sqrt(26 * Math.max(.5, 584 - R)) : TOP; c.v = Math.max(-Math.min(9, edge), Math.min(TOP, edge, c.v)); /* slows before the end of the map */ c.steer += (st - c.steer) * Math.min(1, dt * 6);
+  const K = KIND[c.set.name], wb = K.ax[0] - K.ax[1], grip = Math.atan((15 + Math.abs(c.v) * .35) * wb / Math.max(1, c.v * c.v)), ang = c.steer * Math.min(.58, grip); /* the faster you go, the less the wheels turn */ const r = c.r + c.v * Math.tan(ang) / wb * dt, [ax, az] = [Math.cos(r), -Math.sin(r)], x = c.x + ax * c.v * dt, z = c.z + az * c.v * dt;
   if (c.v) { const now = carHits(c.x, c.z, c.r, c.y), nx = carHits(x, z, r, c.y); c.out = (c.out || 0) + Math.abs(c.v) * dt; if (nx > now && !(now && nx < 9 && c.out < 3)) { if (Math.abs(c.v) > 2.5) sfx('step', .9); c.v *= -.15; if (Math.abs(c.v) < .25) c.v = 0; } else { c.x = x; c.z = z; c.r = r; } }
-  const [fx, fz] = carAxis(c), F = floorAt(c.x + fx * 1.3, c.z + fz * 1.3, c.y + .2), B = floorAt(c.x - fx * 1.3, c.z - fz * 1.3, c.y + .2); if (F > -9 && B > -9) { c.y += ((F + B) / 2 - c.y) * Math.min(1, dt * 10); c.pitch += (Math.atan((F - B) / 2.6) - c.pitch) * Math.min(1, dt * 8); }
-  c.g.position.set(c.x, c.y, c.z); c.g.rotation.set(0, c.r, c.pitch, 'YXZ'); c.roll = (c.roll || 0) - c.v * dt / .345; for (const w of c.wheels) { w.sp.rotation.z = c.roll; if (w.front) w.w.rotation.y = c.steer * .5; } Object.assign(G, { x: c.x, z: c.z, y: c.y, eye: c.y, vy: 0, ground: true, swim: false });
+  const [fx, fz] = carAxis(c), F = floorAt(c.x + fx * 1.3, c.z + fz * 1.3, c.y + .2), B = floorAt(c.x - fx * 1.3, c.z - fz * 1.3, c.y + .2); if (F > -9 && B > -9) { c.y += ((F + B) / 2 - c.y) * Math.min(1, dt * (10 + Math.abs(c.v))); c.pitch += (Math.atan((F - B) / 2.6) - c.pitch) * Math.min(1, dt * 8); }
+  c.g.position.set(c.x, c.y, c.z); c.g.rotation.set(0, c.r, c.pitch, 'YXZ'); c.roll = (c.roll || 0) - 6 * Math.tanh(c.v / 6) * dt / K.wr; /* shown slower at speed, or the spokes seem to run backwards */ for (const w of c.wheels) { w.sp.rotation.z = c.roll; if (w.front) w.w.rotation.y = ang; } Object.assign(G, { x: c.x, z: c.z, y: c.y, eye: c.y, vy: 0, ground: true, swim: false });
   if (Math.abs(c.v) > .6) { let e = c.r - HP - G.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); G.yaw += e * Math.min(1, dt * 2.2); }
   if (k.Space && !c.horn && AC && !G.mute) { tone(415, 412, .35, .12, 'sawtooth'); tone(523, 520, .35, .1, 'sawtooth'); } c.horn = !!k.Space;
   if (engine) { const s = Math.abs(c.v); engine.g.gain.value = G.mute ? 0 : .012 + s * .004; engine.o.frequency.value = 95 + s * 34; engine.o2.frequency.value = 190 + s * 51; }

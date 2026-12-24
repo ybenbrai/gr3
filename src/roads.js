@@ -7,12 +7,44 @@ async function loadCars() {
   mat('paint', 'x', { color: '#fff', roughness: .24, metalness: .25 }).userData.tint = true; const X = (n, o) => mat(n, 'x', o);
   X('carglass', { color: '#0a0f12', roughness: .04, metalness: .1, transparent: true, opacity: .8 }); X('carlens', { color: '#dfe8ee', roughness: .05, transparent: true, opacity: .28 }); X('carlamp', { color: '#f4f7fa', roughness: .15, emissive: '#fff4de', emissiveIntensity: .25 }); X('cartail', { color: '#8a0d16', roughness: .14, emissive: '#ff1a1a', emissiveIntensity: .08 });
   X('carchrome', { color: '#c9ced2', roughness: .14, metalness: 1 }); X('carrim', { color: '#aab0b5', roughness: .3, metalness: .9 }); X('tyre', { color: '#16181a', roughness: .92 }); X('carseat', { color: '#17191c', roughness: .9 }); X('carplate', { color: '#f1f1ee', roughness: .5 });
-  const hi = await get('hi'), lo = await get('lo'), coll = [2.18, .92, 1.42]; KIND.car = { parts: hi, far: lo, coll };
+  const hi = await get('hi'), lo = await get('lo');
   // white cars are company cars: the wordmark (three rings and a d) follows the curve of the doors
   const c = document.createElement('canvas'); c.width = 1024; c.height = 420; const g = c.getContext('2d'); g.strokeStyle = '#714B67'; g.lineWidth = 50; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(131 + i * 254, 285, 98, 0, 7); g.stroke(); } g.beginPath(); g.moveTo(131 + 254 + 98, 285); g.lineTo(131 + 254 + 98, 30); g.stroke();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; const dm = X('cardecal', { map: t, transparent: true, roughness: .35, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false });
-  const body = new THREE.Mesh(hi.find(p => p.mat.name === 'paint').geo, new THREE.MeshBasicMaterial({ side: 2 })), ray = new THREE.Raycaster(), W = .98, H = W * 420 / 1024, dg = [-1, 1].map(s => { const q = new THREE.PlaneGeometry(W, H, 14, 6).rotateY(s < 0 ? Math.PI : 0).translate(-.02, .58, 0), a = q.attributes.position; for (let i = 0; i < a.count; i++) { ray.set(V3(a.getX(i), a.getY(i), s * 2), V3(0, 0, -s)); const h = ray.intersectObject(body)[0]; a.setZ(i, h ? h.point.z + s * .004 : s * .9); } q.computeVertexNormals(); return q; });
-  KIND.carOdoo = { parts: [...hi, { mat: dm, geo: THREE.BGU.mergeGeometries(dg) }], far: [...lo, { mat: dm, geo: THREE.BGU.mergeGeometries(dg) }], coll };
+  const ray = new THREE.Raycaster(), W = .98, H = W * 420 / 1024;
+  for (const k in SHAPES) {
+    const v = SHAPES[k], A = hi.map(p => ({ mat: p.mat, geo: shapeCar(p, v) })), B = lo.map(p => ({ mat: p.mat, geo: shapeCar(p, v) })), ax = AXLE.map(x => warpCar(v, x, .5, 0)[0]), body = new THREE.Mesh(A.find(p => p.mat.name === 'paint').geo, new THREE.MeshBasicMaterial({ side: 2 })), bb = new THREE.Box3().setFromBufferAttribute(body.geometry.attributes.position), mx = (ax[0] + ax[1]) / 2, my = warpCar(v, 0, .58, 0)[1];
+    const dg = [-1, 1].map(s => { const q = new THREE.PlaneGeometry(W, H, 14, 6).rotateY(s < 0 ? Math.PI : 0).translate(mx - .02, my, 0), a = q.attributes.position; for (let i = 0; i < a.count; i++) { ray.set(V3(a.getX(i), a.getY(i), s * 2), V3(0, 0, -s)); const h = ray.intersectObject(body)[0]; a.setZ(i, h ? h.point.z + s * .004 : s * .9); } q.computeVertexNormals(); return q; }), logo = { mat: dm, geo: THREE.BGU.mergeGeometries(dg) };
+    const o = { coll: [Math.max(bb.max.x, -bb.min.x) - .04, bb.max.z - .03, bb.max.y], ax, wr: .345 * v.wheel }; KIND['car_' + k] = { parts: A, far: B, ...o }; KIND['carOdoo_' + k] = { parts: [...A, logo], far: [...B, logo], ...o };
+  }
+}
+/* Five bodies from one model. mid, tail: metres added between the axles and behind them; back: how far the rear window base moves back;
+   steep: how far the roof reaches back over it; roof, lift, tall: extra height; wheel: wheel size */
+const AXLE = [1.334, -1.334], SHAPES = {
+  coupe: { mid: 0, tail: 0, back: 0, steep: 0, roof: 0, lift: 0, tall: 1, wheel: 1 },
+  hatch: { mid: .02, tail: -.16, back: .2, steep: .62, roof: .07, lift: .01, tall: 1.02, wheel: .97 },
+  estate: { mid: .16, tail: .16, back: .3, steep: .84, roof: .03, lift: 0, tall: 1, wheel: 1 },
+  suv: { mid: .1, tail: -.02, back: .26, steep: .74, roof: .14, lift: .07, tall: 1.12, wheel: 1.1 },
+  city: { mid: -.34, tail: -.26, back: .2, steep: .62, roof: .16, lift: .01, tall: 1.04, wheel: .93 },
+};
+const carShapeOf = n => { const r = Math.abs(Math.sin(n * 91.7 + 3.1) * 43758.5) % 1; return r < .2 ? 'coupe' : r < .45 ? 'hatch' : r < .66 ? 'estate' : r < .86 ? 'suv' : 'city'; };
+function warpCar(v, x, y, z) {
+  const sm = (a, b, t) => { t = Math.min(1, Math.max(0, (t - a) / (b - a))); return t * t * (3 - 2 * t); }, lin = (a, b, t) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+  const h = lin(1.04, 1.43, y), low = sm(.97, 1.06, y); let X = x;
+  X -= v.back * low * (x > -1.8 ? sm(-.9, -1.8, x) : lin(-2.3, -1.8, x)); X -= v.steep * h * sm(.25, -1.2, x) * (1 - sm(-1.3, -1.85, x) * .55);
+  X += v.mid * (lin(-.86, .86, x) - .5); X -= v.tail * lin(-1.76, -2.28, x);
+  return [X, v.lift + y * v.tall + v.roof * lin(.95, 1.4, y), z];
+}
+function shapeCar(p, v) {
+  const g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone(), A = g.attributes.position, N = g.attributes.normal;
+  if (/^(tyre|carrim)$/.test(p.mat.name)) { // the model's front wheels are frozen half-turned, so all four are made from the straight rear pair
+    const P = [], M = []; for (const x of AXLE) { const X = warpCar(v, x, .5, 0)[0]; for (let i = 0; i < A.count; i += 3) { if (A.getX(i) + A.getX(i + 1) + A.getX(i + 2) > 0) continue; for (let j = i; j < i + 3; j++) { P.push((A.getX(j) - AXLE[1]) * v.wheel + X, A.getY(j) * v.wheel, A.getZ(j)); M.push(N.getX(j), N.getY(j), N.getZ(j)); } } }
+    const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(M, 3)); return q;
+  }
+  const a = V3(), b = V3(), n = V3(), e = .004; for (let i = 0; i < A.count; i++) { // move each point and turn its normal with the bent surface
+    const x = A.getX(i), y = A.getY(i), z = A.getZ(i), q = warpCar(v, x, y, z), dx = warpCar(v, x + e, y, z), dy = warpCar(v, x, y + e, z); a.set((dx[0] - q[0]) / e, (dx[1] - q[1]) / e, 0); b.set((dy[0] - q[0]) / e, (dy[1] - q[1]) / e, 0);
+    const D = Math.max(.15, a.x * b.y - a.y * b.x), nx = N.getX(i), ny = N.getY(i); n.set((b.y * nx - a.y * ny) / D, (a.x * ny - b.x * nx) / D, N.getZ(i)).normalize(); A.setXYZ(i, ...q); N.setXYZ(i, n.x, n.y, n.z); }
+  return g;
 }
 function carSet(e, n = e.a.length) {
   const o = new THREE.Object3D(), k = KIND[e.name], S = { e, n, gone: new Set(), m: [], c: [], near: [], far: [] }; e.cars = S; CARSETS.push(S);
@@ -26,8 +58,8 @@ function sortCars(p, force) { // choose the detail of every parked car
 }
 function fillCars(S, p) { const R = TOUCH ? 8 : 17, a = [], b = []; for (let i = 0; i < S.n; i++) { if (S.gone.has(i)) continue; const e = S.m[i].elements; (Math.hypot(e[12] - p.x, e[13] - p.y, e[14] - p.z) < R ? a : b).push(i); } for (const [L, ix] of [[S.near, a], [S.far, b]]) for (const im of L) { ix.forEach((i, j) => { im.setMatrixAt(j, S.m[i]); if (im.instanceColor) im.setColorAt(j, S.c[i]); }); im.count = ix.length; im.visible = ix.length > 0; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; } }
 function ownCar(c) { // a car of its own, with wheels that roll and steer
-  const g = new THREE.Group(); c.wheels = []; for (const s of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const w = new THREE.Group(); w.position.set(s[0] * 1.334, .345, s[1] * .78); w.rotation.order = 'YXZ'; const sp = new THREE.Group(); w.add(sp); g.add(w); c.wheels.push({ w, sp, front: s[0] > 0 }); }
-  for (const p of KIND.carOdoo.parts) { const add = (geo, to) => { const pm = p.mat.name === 'paint' ? (c.paint ||= Object.assign(p.mat.clone(), { onBeforeCompile: p.mat.onBeforeCompile, customProgramCacheKey: p.mat.customProgramCacheKey })) : p.mat; const m = new THREE.Mesh(geo, pm); m.castShadow = !p.mat.transparent; m.receiveShadow = true; if (p.mat.transparent) m.renderOrder = 3; to.add(m); };
+  const K = KIND[c.set.name], g = new THREE.Group(); c.wheels = []; for (const s of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const w = new THREE.Group(); w.position.set(K.ax[s[0] > 0 ? 0 : 1], K.wr, s[1] * .78); w.rotation.order = 'YXZ'; const sp = new THREE.Group(); w.add(sp); g.add(w); c.wheels.push({ w, sp, front: s[0] > 0 }); }
+  for (const p of K.parts) { const add = (geo, to) => { const pm = p.mat.name === 'paint' ? (c.paint ||= Object.assign(p.mat.clone(), { onBeforeCompile: p.mat.onBeforeCompile, customProgramCacheKey: p.mat.customProgramCacheKey })) : p.mat; const m = new THREE.Mesh(geo, pm); m.castShadow = !p.mat.transparent; m.receiveShadow = true; if (p.mat.transparent) m.renderOrder = 3; to.add(m); };
     if (!/^(tyre|carrim)$/.test(p.mat.name)) { add(p.geo, g); continue; } const q = p.geo.index ? p.geo.toNonIndexed() : p.geo, A = q.attributes.position, N = q.attributes.normal, B = [0, 1, 2, 3].map(() => [[], []]);
     for (let i = 0; i < A.count; i += 3) { const k = (A.getX(i) + A.getX(i + 1) > 0 ? 0 : 2) + (A.getZ(i) + A.getZ(i + 1) > 0 ? 0 : 1); for (let j = i; j < i + 3; j++) { const o = c.wheels[k].w.position; B[k][0].push(A.getX(j) - o.x, A.getY(j) - o.y, A.getZ(j) - o.z); B[k][1].push(N.getX(j), N.getY(j), N.getZ(j)); } }
     B.forEach((b, k) => { const h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.Float32BufferAttribute(b[0], 3)); h.setAttribute('normal', new THREE.Float32BufferAttribute(b[1], 3)); add(h, c.wheels[k].sp); }); }
@@ -75,15 +107,15 @@ function buildRoads() {
 const TR = { path: [], len: 0 };
 function buildTraffic() {
   const W = RD.ways.filter(r => r.n === 'Chaussée de Namur').map(r => r.p); let P = W.splice(W.findIndex(p => p.length === Math.max(...W.map(q => q.length))), 1)[0].slice(); const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.5; for (let go = true; go;) { go = false; for (let i = 0; i < W.length; i++) { const q = W[i]; if (near(q[0], P.at(-1))) P.push(...q.slice(1)); else if (near(q.at(-1), P.at(-1))) P.push(...q.slice(0, -1).reverse()); else if (near(q.at(-1), P[0])) P.unshift(...q.slice(0, -1)); else if (near(q[0], P[0])) P.unshift(...q.slice(1).reverse()); else continue; W.splice(i, 1); go = true; break; } }
-  P = resample(P, 4); TR.path = P; TR.len = (P.length - 1) * 4; const C = ['#d8dadb', '#23272b', '#7f868b', '#8c1d24', '#1f3350', '#eceeee', '#4c545a', '#b9bdbf']; const e = { name: 'car', moving: 1, a: C.map(c => [0, -50, 0, 0, 1, c]) }; TR.set = carSet(e); TR.c = C.map((_, i) => ({ d: i % 2 ? 1 : -1, s: TR.len * ((i + .37 * (i % 3)) / C.length), v: 15.5 + (i * 7 % 5) })); TR.o = new THREE.Object3D(); TR.o.rotation.order = 'YXZ';
+  P = resample(P, 4); TR.path = P; TR.len = (P.length - 1) * 4; const C = ['#d8dadb', '#23272b', '#7f868b', '#8c1d24', '#1f3350', '#eceeee', '#4c545a', '#b9bdbf']; const e = { name: '', moving: 1 }, KS = ['hatch', 'suv', 'estate', 'coupe', 'city', 'estate', 'suv', 'hatch']; TR.sets = [...new Set(KS)].map(k => carSet({ ...e, name: 'car_' + k, a: C.filter((_, i) => KS[i] === k).map(c => [0, -50, 0, 0, 1, c]) })); TR.c = C.map((_, i) => ({ set: TR.sets.find(s => s.e.name === 'car_' + KS[i]), k: KS.slice(0, i).filter(k => k === KS[i]).length, d: i % 2 ? 1 : -1, s: TR.len * ((i + .37 * (i % 3)) / C.length), v: 15.5 + (i * 7 % 5) })); TR.o = new THREE.Object3D(); TR.o.rotation.order = 'YXZ';
 }
 function traffic(dt) {
-  if (!TR.set) return; const P = TR.path, S = TR.set; TR.c.forEach((c, i) => { let gap = 99; for (const q of TR.c) if (q !== c && q.d === c.d) { const g = ((q.s - c.s) * c.d + TR.len) % TR.len; gap = Math.min(gap, g); } const stop = d => Math.sqrt(12 * Math.max(0, d)); let v = Math.min(c.v, stop(gap - 8)), side = 1.75;
+  if (!TR.sets) return; const P = TR.path; TR.c.forEach((c, i) => { let gap = 99; for (const q of TR.c) if (q !== c && q.d === c.d) { const g = ((q.s - c.s) * c.d + TR.len) % TR.len; gap = Math.min(gap, g); } const stop = d => Math.sqrt(12 * Math.max(0, d)); let v = Math.min(c.v, stop(gap - 8)), side = 1.75;
     if (c.x !== undefined && G.mode === 'play') for (const o of [G, ...FLEET.filter(f => f.g && f !== G.car)]) { // you, and any car you left on the road
       const dx = o.x - c.x, dz = o.z - c.z, f = dx * c.ux + dz * c.uz, w = -dx * c.uz + dz * c.ux; if (f < -7 || f > 60 || Math.abs(w) > 6) continue;
       if (o === G && G.car && Math.cos(G.car.r) * c.ux - Math.sin(G.car.r) * c.uz < 0 && w + c.side > -2) side = Math.min(2.7, Math.max(1.75, w + c.side + 2.3)); // you are coming the other way: move over
       if (f > 0 && Math.abs(w) < 2.05) v = Math.min(v, stop(f - 8)); }
     c.side = (c.side ?? 1.75) + Math.max(-1.2 * dt, Math.min(1.2 * dt, side - (c.side ?? 1.75))); c.now = (c.now ?? v) + Math.max(-10 * dt, Math.min(3 * dt, v - (c.now ?? v))); c.s = ((c.s + c.d * c.now * dt) % TR.len + TR.len) % TR.len;
-    const k = Math.min(P.length - 2, Math.floor(c.s / 4)), t = c.s / 4 - k, a = P[k], b = P[k + 1], a2 = P[Math.max(0, k - 1)], b2 = P[Math.min(P.length - 1, k + 2)], L = Math.hypot(b2[0] - a2[0], b2[1] - a2[1]) || 1, ux = (b2[0] - a2[0]) / L * c.d, uz = (b2[1] - a2[1]) / L * c.d; c.ux = ux; c.uz = uz; c.x = a[0] + (b[0] - a[0]) * t - uz * c.side; c.z = a[1] + (b[1] - a[1]) * t + ux * c.side; TR.o.position.set(c.x, groundH(c.x, c.z) + .06, c.z); TR.o.rotation.set(0, Math.atan2(-uz, ux), 0); TR.o.updateMatrix(); S.m[i].copy(TR.o.matrix); });
-  fillCars(S, cam.position);
+    const k = Math.min(P.length - 2, Math.floor(c.s / 4)), t = c.s / 4 - k, a = P[k], b = P[k + 1], a2 = P[Math.max(0, k - 1)], b2 = P[Math.min(P.length - 1, k + 2)], L = Math.hypot(b2[0] - a2[0], b2[1] - a2[1]) || 1, ux = (b2[0] - a2[0]) / L * c.d, uz = (b2[1] - a2[1]) / L * c.d; c.ux = ux; c.uz = uz; c.x = a[0] + (b[0] - a[0]) * t - uz * c.side; c.z = a[1] + (b[1] - a[1]) * t + ux * c.side; TR.o.position.set(c.x, groundH(c.x, c.z) + .06, c.z); TR.o.rotation.set(0, Math.atan2(-uz, ux), 0); TR.o.updateMatrix(); c.set.m[c.k].copy(TR.o.matrix); });
+  for (const S of TR.sets) fillCars(S, cam.position);
 }
