@@ -18,10 +18,11 @@ async function loadCars() {
     const o = { coll: [Math.max(bb.max.x, -bb.min.x) - .04, bb.max.z - .03, bb.max.y], ax, wr: .345 * v.wheel }; KIND['car_' + k] = { parts: A, far: B, ...o }; KIND['carOdoo_' + k] = { parts: [...A, logo], far: [...B, logo], ...o };
   }
 }
-/* Five bodies from one model. mid, tail: metres added between the axles and behind them; back: how far the rear window base moves back;
+/* Six bodies from one model. mid, tail: metres added between the axles and behind them; back: how far the rear window base moves back;
    steep: how far the roof reaches back over it; roof, lift, tall: extra height; wheel: wheel size */
 const AXLE = [1.334, -1.334], SHAPES = {
   coupe: { mid: 0, tail: 0, back: 0, steep: 0, roof: 0, lift: 0, tall: 1, wheel: 1 },
+  rust: { mid: 0, tail: -.2, back: .2, steep: .46, roof: .015, lift: 0, tall: 1, wheel: 1 }, // the old Series 1: a short tail, no boot sticking out
   hatch: { mid: .02, tail: -.16, back: .2, steep: .62, roof: .07, lift: .01, tall: 1.02, wheel: .97 },
   estate: { mid: .16, tail: .16, back: .3, steep: .84, roof: .03, lift: 0, tall: 1, wheel: 1 },
   suv: { mid: .1, tail: -.02, back: .26, steep: .74, roof: .14, lift: .07, tall: 1.12, wheel: 1.1 },

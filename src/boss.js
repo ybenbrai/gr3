@@ -85,21 +85,42 @@ function bossThink(dt) { // FB.know: the last place he saw or heard somebody. He
   FB.say -= dt; if (FB.see && FB.say < 0) { FB.shout++; FB.say = SHOUTS[FB.shout % SHOUTS.length] === AI ? 6 : 2.8; }
 }
 function bossHome() { const [x, z] = P(402, 420); Object.assign(FB, { x, z, y: floorAt(x, z, 1), path: null, see: false, know: null, notice: 0, search: 0, lost: 9, sp: 0, say: 1 }); }
-function speak(text, vol, lang = 'en', her) { if (G.mute || vol < .05 || !window.speechSynthesis) return; const V = speechSynthesis.getVoices().filter(v => v.localService && v.lang.toLowerCase().startsWith(lang)), v = V.find(v => (her ? /Samantha|Karen|Moira|Tessa|Zira|Hazel/i : /Daniel|Alex|Fred|David|Thomas|Jacques|\bMale/i).test(v.name)) || V[0]; if (!v) return; speechSynthesis.cancel(); const ai = text === AI; // each A.I. is said on its own, as two letters: in one breath it turns into "yayaya"
-  for (const [i, t] of (ai ? Array(6).fill('A.I.') : [text]).entries()) { const u = new SpeechSynthesisUtterance(t); u.voice = v; u.lang = v.lang; u.pitch = ai ? .45 - i * .07 : .8; u.rate = ai ? .85 : 1.05; u.volume = Math.min(1, vol); speechSynthesis.speak(u); } } // only voices that live on this computer
+function speak(text, vol, lang = 'en', her, mad) { if (G.mute || vol < .05 || !window.speechSynthesis) return; const V = speechSynthesis.getVoices().filter(v => v.localService && v.lang.toLowerCase().startsWith(lang)), v = V.find(v => (her ? /Samantha|Karen|Moira|Tessa|Zira|Hazel/i : /Daniel|Alex|Fred|David|Thomas|Jacques|\bMale/i).test(v.name)) || V[0]; if (!v) return; speechSynthesis.cancel(); const ai = text === AI; // each A.I. is said on its own, as two letters: in one breath it turns into "yayaya"
+  for (const [i, t] of (ai ? Array(6).fill('A.I.') : mad ? ['Heh heh heh heh heh!', text.replace(/^He he he\W*/, '')] : [text]).entries()) { const u = new SpeechSynthesisUtterance(t); u.voice = v; u.lang = v.lang; u.pitch = ai ? .45 - i * .07 : mad ? i ? .5 : 1.5 : .8; u.rate = ai ? .85 : mad ? i ? .9 : 1.25 : 1.05; u.volume = Math.min(1, vol); speechSynthesis.speak(u); } } // only voices that live on this computer
 function boss(dt) {
   if (!FB.p) return; navGrow(G.mode === 'title' ? 6 : 3); const mine = bossHost() === NET.id;
   if (G.mode === 'play' && !G.dead && !FB.off && G.grace > 0) { G.grace -= dt; if (G.grace <= 0) toast('Fabien is looking for you', TOUCH ? 'Get out of his sight and hide. The down arrow makes you crouch.' : 'Get out of his sight and hide. Hold C to crouch.'); }
-  if (mine) { if (G.mode === 'play' && !G.dead) bossThink(dt); else FB.sp = 0; }
+  if (FB.beat) beating(dt); else if (mine) { if (G.mode === 'play' && !G.dead) bossThink(dt); else FB.sp = 0; }
   else { const f = NET.others.get(bossHost())?.f; if (f) { const k = Math.min(1, dt * 8); if (Math.hypot(f[0] - FB.x, f[2] - FB.z) > 6) [FB.x, FB.y, FB.z] = f; FB.x += (f[0] - FB.x) * k; FB.y += (f[1] - FB.y) * k; FB.z += (f[2] - FB.z) * k; FB.ry += Math.atan2(Math.sin(f[3] - FB.ry), Math.cos(f[3] - FB.ry)) * k; FB.sp = f[4]; FB.t = f[5]; FB.see = f[6] === 1; FB.know = f[6] ? {} : null; if (f[7] > FB.shout || f[7] < FB.shout - 50) FB.shout = f[7]; FB.path = null; } }
   const d = Math.hypot(FB.x - G.x, FB.z - G.z);
   if (FB.heard !== FB.shout) { if (FB.heard !== undefined) { FB.words.forEach(s => s.visible = false); FB.words[FB.shout % SHOUTS.length].visible = true; FB.off2 = SHOUTS[FB.shout % SHOUTS.length] === AI ? 5 : 2.4; if (d < 40 && Math.abs(FB.y - G.y) < 4) speak(SHOUTS[FB.shout % SHOUTS.length], 1.1 - d / 40); } FB.heard = FB.shout; }
   if (FB.off2 > 0 && (FB.off2 -= dt) <= 0) FB.words.forEach(s => s.visible = false);
   puppet(FB.p, dt, FB.x, FB.y, FB.z, FB.ry, FB.sp); tagSize(FB.tag, FB.p, 1.25); FB.words.forEach(s => s.visible && tagSize(s, FB.p, 1.35)); { const k = Math.max(1, Math.hypot(FB.x - cam.position.x, FB.z - cam.position.z) / 7); FB.words.forEach(s => s.position.y = 2.14 + .3 * k); }
-  if (G.mode === 'play' && !G.dead && G.grace <= 0 && !FB.off && Math.abs(FB.y - G.y) < 1.1 && (FB.see && FB.t === NET.id || d < .6) && (G.car ? d < 2.5 && Math.hypot(G.car.v, G.car.u || 0) < 2 : d < .95)) die();
+  if (G.mode === 'play' && !G.dead && G.grace <= 0 && !FB.off && !FB.beat && Math.abs(FB.y - G.y) < 1.1 && (FB.see && FB.t === NET.id || d < .6) && (G.car ? d < 2.5 && Math.hypot(G.car.v, G.car.u || 0) < 2 : d < .95)) die();
+  if (FB.beat && !G.dead) punch();
   { const e = $('eye'), s = FB.off || G.dead ? 0 : G.grace > 0 ? 0 : FB.see && FB.t === NET.id ? 3 : FB.know && FB.t === NET.id ? 2 : 1; if (e.dataset.s !== '' + s) { e.dataset.s = s; e.textContent = ['', 'Fabien does not see you', 'Fabien is searching for you', 'Fabien sees you!'][s]; } }
-  if (G.dead) { G.dead += dt; if (G.dead > 2 && G.mode === 'play') { FB.caught++; $('fcount').textContent = FB.caught > 1 ? 'That is ' + FB.caught + ' times today.' : 'Fabien caught you away from your desk.'; setMode('fired'); $('again2').focus(); } }
+  if (G.dead) { G.dead += dt; if (G.dead > 2 && G.mode === 'play') { FB.caught++; $('fcount').textContent = FB.beat ? 'Nobody touches his BMW.' : FB.caught > 1 ? 'That is ' + FB.caught + ' times today.' : 'Fabien caught you away from your desk.'; setMode('fired'); $('again2').focus(); } }
 }
+/* ---------- his own BMW: whoever tries the door gets him, his fists and the sack ---------- */
+function bossOff(off) { // switched off in the menu: he and his car are gone
+  FB.off = off; FB.p.hide = off; for (const c of FLEET) if (c.set.name === 'carRust') { c.by = off ? -1 : 0; const g = c.set.cars.gone; carShade(c.set, c.i, !off); if (off) { g.add(c.i); freeCollider(c); } else if (g.delete(c.i)) collider(c.x, c.z, -c.r, 2.1, .9, c.y, c.y + 1.4); } sortCars(cam.position, true); G.shadow = null;
+}
+const HITS = [1.15, 1.5, 1.85, 2.2], POW = [];
+function bossCar() {
+  if (FB.beat || G.dead || !FB.p) return; let at = null; for (const r of [1, 1.15]) for (const a of [1.3, -1.3, .7, -.7, 2.2, -2.2, 3.1, 0]) { const b = G.yaw + a, x = G.x - Math.sin(b) * r, z = G.z - Math.cos(b) * r, [u, w] = resolve(x, z, G.y); if (!at && Math.hypot(u - x, w - z) < .05 && Math.abs(floorAt(x, z, G.y + .3) - G.y) < .3) at = [x, z]; }
+  const [x, z] = at || [G.x + Math.sin(G.yaw) * .85, G.z + Math.cos(G.yaw) * .85]; Object.assign(FB, { x, z, y: floorAt(x, z, G.y + .3), beat: .001, hits: 0, path: null, sp: 0, ry: Math.atan2(G.x - x, G.z - z) }); if (FB.y < -9) FB.y = G.y; G.keys = {}; G.joy = null; G.sx = G.sz = 0; useFn = null; $('use').classList.remove('on'); if (!POW.length) for (const t of ['POW!', 'BAM!', 'BONK!']) { const s = sign(t, '#ffc928', '#b3261e', 70); s.visible = false; scene.add(s); POW.push(s); }
+  FB.words.forEach(s => s.visible = false); FB.heard = FB.shout; toast('Fabien', 'That is MY BMW! Hands off!'); speak('That is my BMW! Hands off!', 1); sfx('step', 1);
+}
+function beating(dt) {
+  if (G.mode !== 'play' || G.dead) return; FB.beat += dt; G.hit = Math.max(0, (G.hit || 0) - dt * 4); const a = Math.atan2(-(FB.x - G.x), -(FB.z - G.z)); G.yaw += Math.atan2(Math.sin(a - G.yaw), Math.cos(a - G.yaw)) * Math.min(1, dt * 7); G.pitch += (.02 - G.pitch) * Math.min(1, dt * 7);
+  if (FB.hits < HITS.length && FB.beat > HITS[FB.hits]) { if (!FB.hits++) $('toast').classList.remove('on'); G.hit = 1; sfx('step', 1); if (AC && !G.mute) tone(170, 45, .16, .35, 'sine'); const s = POW[FB.hits % POW.length], side = FB.hits % 2 ? -.2 : .2, f = [-Math.sin(G.yaw), -Math.cos(G.yaw)]; POW.forEach(q => q.visible = false); s.visible = true; s.position.set(G.x + f[0] * .6 - f[1] * side, G.y + 1.75, G.z + f[1] * .6 + f[0] * side); s.scale.set(.07 * s.userData.ar, .07, 1); }
+  if (G.hit < .2) POW.forEach(q => q.visible = false); if (FB.beat > HITS.at(-1) + .3) { POW.forEach(q => q.visible = false); G.hit = 0; die(); }
+}
+function punch() { // both arms up, one after the other to your nose
+  const p = FB.p, F = V3(Math.sin(FB.ry), 0, Math.cos(FB.ry)), R = V3(-F.z, 0, F.x), t = FB.beat, up = Math.min(1, Math.max(0, (t - .35) / .4)); p.g.updateMatrixWorld(true); const N = bones(p).Neck.getWorldPosition(new THREE.Vector3());
+  for (const [s, d] of [['R', 1], ['L', -1]]) { let k = 0; HITS.forEach((h, i) => { if ((i % 2 ? 'L' : 'R') === s) k = Math.max(k, 1 - Math.abs(t - h) / .15); }); k = k * k * (3 - 2 * k); reach(p, s, N.clone().addScaledVector(F, .24).addScaledVector(R, .15 * d).add(V3(0, -.03, 0)).lerp(N.clone().addScaledVector(F, .56).addScaledVector(R, .05 * d).add(V3(0, .05, 0)), k), up); }
+}
+function beatCam() { const h = G.hit || 0, s = FB.hits % 2 ? 1 : -1; cam.rotation.set(G.pitch + .14 * h, G.yaw + .12 * h * s, .2 * h * s, 'YXZ'); cam.position.y -= .06 * h; }
 function die() { if (G.car) leaveCar(true); G.dead = .001; G.keys = {}; G.joy = null; useFn = null; $('use').classList.remove('on'); FB.words.forEach(s => s.visible = false); FB.words.at(-1).visible = true; FB.off2 = 5; FB.ry = Math.atan2(G.x - FB.x, G.z - FB.z); G.fall = G.yaw; speak('You are fired!', 1); if (AC && !G.mute) { tone(300, 70, .7, .2, 'sawtooth'); setTimeout(() => sfx('step', 1), 450); } }
 function deathCam() { const t = Math.min(1, G.dead / .8), e = t * t, a = Math.atan2(-(FB.x - G.x), -(FB.z - G.z)); G.yaw = G.fall + Math.atan2(Math.sin(a - G.fall), Math.cos(a - G.fall)) * Math.min(1, G.dead * 2.5); cam.position.y = G.y + 1.65 - 1.35 * e; cam.rotation.set(.75 * e, G.yaw, .55 * e, 'YXZ'); }
-function rehire() { spawn(); Object.assign(G, { dead: 0, grace: GRACE, sx: 0, sz: 0 }); if (bossHost() === NET.id || !NET.others.size) bossHome(); setMode('play'); }
+function rehire() { spawn(); Object.assign(G, { dead: 0, grace: GRACE, sx: 0, sz: 0 }); FB.beat = 0; if (bossHost() === NET.id || !NET.others.size) bossHome(); setMode('play'); }

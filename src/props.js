@@ -10,13 +10,13 @@ function kind(name, parts, coll) {
 }
 // nothing may stand in front of a door, a stair or the lift
 const KEEP = [[322, 582], [322, 560], [325, 642]].map(q => { const [cx, cz] = P(...q); return { cx, cz, y: 1.2, ang: Math.PI / 2, half: .75 }; }), MOVED = [];
-const FREE = /^(panel|bulk|pendant|lantern|parasol|tuft|lav|ball|bollard|oak|shrub|tv|coffee|car|charger|hood|wc|basin|stall|showerh|ext|duck)/;
+const FREE = /^(panel|bulk|pendant|lantern|parasol|tuft|lav|ball|bollard|oak|shrub|tv|coffee|car|charger|hood|wc|basin|stall|showerh|ext|duck|gate)/;
 function inDoorway(name, x, y, z, ry, s) {
   if (FREE.test(name)) return false; const c = KIND[name]?.coll || [.28, .28], hw = c[0] * s, hd = c[1] * s, C = Math.cos(ry), N = Math.sin(ry);
   return [...DOORS, ...KEEP].some(d => { if (Math.abs(d.y - y) > .7 || Math.hypot(d.cx - x, d.cz - z) > 4) return false; const nx = Math.sin(d.ang), nz = Math.cos(d.ang);
     for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) { const a = hw * (i / 3 - 1), b = hd * (j / 3 - 1), px = x + a * C + b * N - d.cx, pz = z - a * N + b * C - d.cz; if (Math.abs(px * nx + pz * nz) < 1.05 && Math.abs(px * nz - pz * nx) < d.half + .1) return true; } return false; });
 }
-const OUTDOOR = /^(tuft|lav|ball|oak|shrub|car|charger|bollard|planter|picnic|sunbed|parasol)/;
+const OUTDOOR = /^(tuft|lav|ball|oak|shrub|car|charger|bollard|planter|picnic|sunbed|parasol|gate)/;
 function put(name, x, y, z, ry = 0, s = 1, color) {
   if (inDoorway(name, x, y, z, ry, s)) { MOVED.push([name, x, y, z]); return; }
   const room = OUTDOOR.test(name) ? -1 : ROOMS.findIndex(r => !r.out && y > r.y - .3 && y < r.y + (r.l === 2 ? 4.5 : 3) && inPoly(PM(r.q), x, z)), zone = room < 0 ? zoneOf(x, z, y) : 'r' + room;
@@ -143,7 +143,7 @@ function furnish() {
       case 'store': /Waste/.test(r.n) ? p('shelf', W / 2, D - .4, Math.PI) : p('shelf', W / 2, .35); p('shelf', W - .35, D / 2, -Math.PI / 2); break;
       case 'game': p('foos', W * .45, D * .62, 0); p('arcade', .55, .45, 0); p('arcade', 1.35, .45, 0); p('arcade', 2.15, .45, 0); for (let i = 0; i < 3; i++) { const [x, z] = f.at(.55 + i * .8, .45 - .16); picture(MAT['arc' + i], .56, .44, x, y + 1.36, z, A); MAT['arc' + i]; } p('couch', .6, D * .66, Math.PI / 2, .85); break;
       case 'nursing': p('lounge', 1, 1, .6); p('ctable', 2, .7, Math.PI / 2, .8); p('sofa', W / 2 + .6, D - 1.4 + .3, Math.PI); plant(W - .4, .4, 1.4); break;
-      case 'terrace': { const n = Math.floor(D / 3); for (let i = 0; i < n; i++) { const b = D * (i + .5) / n; if (blocked(...f.at(1.6, b), y, 2.2) && i % 2) continue; p('picnic', W / 2 + .7, b, Math.PI / 2 * (i % 2)); if (i % 2) p('parasol', W / 2 + .7 + 1.15, b, 0); if (i % 3 === 1) { p('outset', 1.35, b + 1, .2); } } for (let i = 0; i < D / 6; i++) { p('planter', W - .5, 1.5 + i * 6, Math.PI / 2); const [x, z] = f.at(W - .5, 1.5 + i * 6); shrub(x, y + .5, z, .55); } break; }
+      case 'terrace': { const n = Math.floor(D / 3); for (let i = 0; i < n; i++) { const b = D * (i + .5) / n; if (blocked(...f.at(1.6, b), y, 2.2) && i % 2) continue; p('picnic', W / 2 + .7, b, Math.PI / 2 * (i % 2)); if (i % 2) p('parasol', W / 2 + .7 + 1.15, b, 0); if (i % 3 === 1) { p('outset', 1.35, b + 1, .2); } } for (let i = 0; i < D / 6; i++) { const n = MOVED.length; p('planter', W - .5, 1.5 + i * 6, Math.PI / 2); const [x, z] = f.at(W - .5, 1.5 + i * 6); if (MOVED.length > n) rnd(); else shrub(x, y + .5, z, .55); /* no planter, no bush */ } break; }
     }
     if (r.a && r.k !== 'office' && r.fm !== 'oak' || r.a && r.k === 'office') { const m = 'rug_' + r.n; if (!MAT[m]) mat(m, 'i', { color: r.a }, 'carpet', 1.2); const q = [[.35, .35], [W - .35, .35], [W - .35, D - .35], [.35, D - .35]].map(a => f.at(...a)); flat(m, q, y + .02); MAT[m].color.lerp(col('#ffffff'), .25).multiplyScalar(2.2); }
     if (r.fm && r.k === 'desks' && !r.loft && W > 4) { const [x, z] = f.at(W / 2, .02); const onGlass = MAPW.some(w => { const s = ((x - w.a[0]) * (w.b[0] - w.a[0]) + (z - w.a[1]) * (w.b[1] - w.a[1])) / w.len, o = Math.abs((x - w.a[0]) * (w.b[1] - w.a[1]) - (z - w.a[1]) * (w.b[0] - w.a[0])) / w.len; return o < .5 && w.ops.some(q => s > Math.min(q[1], q[2]) - 1.1 && s < Math.max(q[1], q[2]) + 1.1); }); if (!onGlass && !blocked(x, z, y, 1.2) && rnd() < .4) p('board', W / 2, .05, 0); }

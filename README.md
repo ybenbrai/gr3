@@ -9,7 +9,7 @@ Open `index.html` in Chrome (tested). Other recent browsers with WebGL 2 should 
 - `src/roads.js`: public roads, village, cars, traffic
 - `src/life.js`: baked indoor light, people, rain, recorded sounds
 - `src/play.js`: driving, talking, the Duck Attack arcade game
-- `src/folk.js`: Youssef, Wajih, the swimmer, the man in the kitchen, Cécile, and the rusty car
+- `src/folk.js`: Youssef, Wajih, Hamza, Mark, the swimmer, the man in the kitchen, Cécile, the duck man, and the rusty car
 - `src/boss.js`: Fabien. How he finds his way, what he can see, and the chase
 - `src/online.js`: other players
 - `server/worker.js`, `wrangler.jsonc`: the online part, for Cloudflare

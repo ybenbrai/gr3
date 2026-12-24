@@ -20,14 +20,15 @@ function ownBody(c) {
   if (!c.g) { // swap the instance for a car of its own
     c.g = ownCar(c);
     const b = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 2.7).rotateX(-Math.PI / 2), BLOB.m); b.position.y = .03; b.userData.noAO = 1; c.g.add(b); c.g.rotation.order = 'YXZ'; scene.add(c.g);
-    c.set.cars.gone.add(c.i); sortCars(cam.position, true);
+    carShade(c.set, c.i, false); c.set.cars.gone.add(c.i); sortCars(cam.position, true);
   }
 }
 function enterCar(c) {
+  if (c.set.name === 'carRust') return bossCar(); // nobody drives Fabien's BMW
   ownBody(c);
   freeCollider(c); c.g.traverse(m => m.castShadow = false); c.v = 0; c.u = 0; c.steer = 0; c.out = 0; c.marks = null; c.pitch ??= 0; G.car = c; document.body.classList.add('driving'); G.yaw = c.r - HP; G.pitch = -.12; G.amp = 0; G.shadow = null; sfx('door', .5);
   if (AC && !engine) { const o = AC.createOscillator(), o2 = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(); o.type = 'sine'; o2.type = 'triangle'; f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g).connect(master); o.start(); o2.start(); engine = { o, o2, g }; }
-  toast(c.set.name === 'carRust' ? 'The old Series 1' : 'Company car', TOUCH ? 'Left thumb drives, the round button is the handbrake.' : 'W A S D to drive, Space for the handbrake, F for the horn, E to get out.');
+  toast('Company car', TOUCH ? 'Left thumb drives, the round button is the handbrake.' : 'W A S D to drive, Space for the handbrake, F for the horn, E to get out.');
 }
 function leaveCar(force) {
   const c = G.car; if (!c) return true; if (!force && Math.abs(c.v) > 1.5) return false; const [ax, az] = carAxis(c); let spot = null;
@@ -80,13 +81,13 @@ function headlights() { const c = G.car; if (!c || G.tod === 'day' && !G.rain) r
 const LINES = ['The migration is 99% done. It was 99% done yesterday too.', 'It works on my machine. My machine is in Wing C.', 'I only came for the coffee. That was four hours ago.', 'Quick five-minute call, they said. Bring a snack.', 'Have you tried the barn loft? Best light on the farm.', 'I named the branch "final". This is final-3.', 'The duck on my desk found the bug. I just typed.', 'One more unit test and I am going to the pool.', 'If you see the Eye of Sauron free, book it. It is never free.', 'I parked by the porch. Which white car is mine, though?', 'Somebody keeps riding the terrace lift for fun.', 'This farm is from 1736. So is the ticket I am working on.', 'My stand-up is so short that we do it sitting down.', 'I am not stuck. I am thinking next to the keyboard.'];
 let lineN = Math.random() * LINES.length | 0;
 function talkTo(p) {
-  if (p.lines) { p.said = (p.said || 0) + 1; toast(p.quiet ? 'In the kitchen' : p.name, p.lines[p.said % p.lines.length]); speak(p.lines[p.said % p.lines.length], 1, p.greet ? 'fr' : 'en'); return; }
+  if (p.lines) { p.said = (p.said || 0) + 1; if (p.way) { p.ry = Math.atan2(G.x - p.x, G.z - p.z); p.pause = 5; } toast(p.quiet ? 'In the kitchen' : p.name, p.lines[p.said % p.lines.length]); speak(p.lines[p.said % p.lines.length], 1, p.greet ? 'fr' : 'en'); return; }
   if (p.act !== 'sit') { const a = Math.atan2(G.x - p.x, G.z - p.z); p.ry = a; p.g.rotation.y = a; if (p.way) p.pause = 4; } p.said = (p.said || 0) + 1;
   const left = DUCKS.findIndex((_, i) => !G.ducks.has(i)), where = p.chef ? 'Chef' : 'Colleague'; const hint = left >= 0 && (p.said + lineN) % 3 === 0;
   toast(where, p.chef ? ['Soup is ready. It is always soup.', 'Out of my kitchen, unless you brought tomatoes.', 'Lunch is next door. Take a plate.'][p.said % 3] : hint ? 'Looking for ducks? I heard about one: ' + DUCKS[left][3].charAt(0).toLowerCase() + DUCKS[left][3].slice(1) : LINES[lineN++ % LINES.length]); if (AC && !G.mute) for (let i = 0; i < 4; i++) { const f = (/Female/.test(p.kind) ? 210 : 125) * (1 + Math.random() * .25); tone(f, f * .9, .09, .05, 'triangle', i * .12); }
 }
 function extraUse() { // called when nothing more important is in reach
-  if (G.y < 2 && G.y > -1) { const c = FLEET.filter(c => !c.by).map(c => [Math.hypot(c.x - G.x, c.z - G.z), c]).sort((a, b) => a[0] - b[0])[0]; if (c && c[0] < 2.6 && Math.abs(c[1].y - G.y) < 1) return ['Drive the car', () => enterCar(c[1])]; }
+  if (G.y < 2 && G.y > -1) { const c = FLEET.filter(c => !c.by).map(c => [Math.hypot(c.x - G.x, c.z - G.z), c]).sort((a, b) => a[0] - b[0])[0]; if (c && c[0] < 2.6 && Math.abs(c[1].y - G.y) < 1) return [c[1].set.name === 'carRust' ? 'Drive the old BMW' : 'Drive the car', () => enterCar(c[1])]; }
   if (G.room?.n === 'Game room') for (const v of INST.values()) if (v.name === 'arcade') for (const a of v.a) if (Math.hypot(a[0] - G.x, a[2] - G.z) < 1.35) return ['Play Duck Attack', openArcade];
   let b = null, bd = 1.7; for (const p of CREW) { if (p.boss || !p.g.parent || Math.abs(p.y - G.y) > .6) continue; const dx = p.x - G.x, dz = p.z - G.z, d = Math.hypot(dx, dz); if (d < bd && (-dx * Math.sin(G.yaw) - dz * Math.cos(G.yaw)) / d > .6) { bd = d; b = p; } } return b && (b.net ? ['Say hello to ' + b.net.name, () => { NET.ws?.send(JSON.stringify({ t: 'h', to: b.net.id })); toast('You', 'say hello to ' + b.net.name + '.'); }] : ['Say hello', () => talkTo(b)]);
 }

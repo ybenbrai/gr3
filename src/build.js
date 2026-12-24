@@ -44,7 +44,7 @@ function makeMaterials() {
   mat('gravel', 'x', {}, 'gravel', 1.5); mat('lawn', 'x', {}, 'grass', 2.4); mat('soil', 'x', {}, 'soil', 2); mat('xbrick', 'x', {}, 'brick', 1.3); mat('bark', 'x', {}, 'bark', 1.2);
   mat('blue', 'x', { color: '#6d7780', roughness: .75 }); // Belgian bluestone
   mat('frame', 'x', { color: '#23292d', roughness: .5, metalness: .3 }); mat('iframe', 'i', { color: '#2b3236', roughness: .55, metalness: .3 });
-  mat('zinc', 'x', { color: '#8d979d', roughness: .42, metalness: .75 }); mat('beam', 'i', { color: '#a8845c', roughness: .8 }, 'veneer', 1.6); mat('xwood', 'x', { color: '#a89880' }, 'veneer', 1.4);
+  mat('zinc', 'x', { color: '#8d979d', roughness: .42, metalness: .75 }); mat('beam', 'i', { color: '#a8845c', roughness: .8 }, 'veneer', 1.6); mat('xwood', 'x', { color: '#a89880' }, 'veneer', 1.4); mat('gatewood', 'x', { color: '#c39a68', roughness: .8 }, 'veneer', 1.4); mat('gatewood2', 'x', { color: '#a97f50', roughness: .8 }, 'veneer', 1.4);
   mat('wood', 'i', { roughness: .62 }, 'veneer', 1.2); mat('white', 'i', { color: '#f3f4f3', roughness: .45 }); mat('grey', 'i', { color: '#7d868c', roughness: .6 }); mat('dark', 'i', { color: '#1d2023', roughness: .5 });
   mat('steel', 'i', { color: '#c3c8cb', roughness: .28, metalness: .95 }); mat('fabric', 'i', { color: '#3b444b', roughness: 1 }); mat('fabric2', 'i', { color: '#714b67', roughness: 1 }); mat('teal', 'i', { color: '#017e84', roughness: .9 });
   mat('green', 'i', { color: '#3f6b35', roughness: .8 }); mat('ceramic', 'i', { color: '#ffffff', roughness: .12 }); mat('mirror', 'i', { color: '#dfe6ea', roughness: .04, metalness: 1 });
