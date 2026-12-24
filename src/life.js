@@ -1,0 +1,106 @@
+/* Baked indoor light, colleagues, weather and recorded sound. */
+
+/* ---------- baked light: a 3D grid of [sky, midday sun, evening sun, lamps] ---------- */
+const GI = { giVol: { value: null }, giO: { value: new THREE.Vector3() }, giS: { value: new THREE.Vector3() }, giMax: { value: new THREE.Vector4() }, giW: { value: new THREE.Vector4(9, 4, 0, 1.9) } };
+const GIW = { day: [9, 4, 0, 1.75], dusk: [3, 0, 5, 2.1], night: [.12, 0, 0, 2.3] };
+async function loadLight() {
+  const L = LIGHT, bin = Uint8Array.from(atob(L.d), c => c.charCodeAt(0)), d = new Uint8Array(await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+  const t = new THREE.Data3DTexture(d, ...L.n); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+  GI.giVol.value = t; GI.giO.value.set(...L.o).addScalar(-L.c / 2); GI.giS.value.set(...L.n).multiplyScalar(L.c); GI.giMax.value.set(...L.max);
+  for (const m of new Set(Object.values(MAT))) if (m.isMeshStandardMaterial && m.userData.space === 'i') lightMat(m);
+}
+function lightMat(m) {
+  const old = m.onBeforeCompile; m.onBeforeCompile = function (q, r) {
+    old?.call(this, q, r); Object.assign(q.uniforms, GI);
+    q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGiP;').replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 gq = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n gq = instanceMatrix * gq;\n#endif\n vGiP = (modelMatrix * gq).xyz; }');
+    q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGiP; uniform sampler3D giVol; uniform vec3 giO, giS; uniform vec4 giMax, giW;')
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+      { vec3 gn = inverseTransformDirection(geometryNormal, viewMatrix); vec4 gv = texture(giVol, (vGiP + gn * .62 - giO) / giS); gv *= gv * giMax; float g = dot(gv, giW); g = max(.06, 1.3 * g / (1. + .3 * g));
+        iblIrradiance *= g; radiance *= mix(g, 1., .15); }`);
+  }; m.customProgramCacheKey = () => 'gi'; // one shared program m.needsUpdate = true;
+}
+
+/* ---------- colleagues: Microsoft Rocketbox avatars with recorded movement ---------- */
+const CREW = [], PEEPS = {};
+async function loadPeople(progress) {
+  const L = new THREE.GLTFLoader(), un = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer, clips = {};
+  await Promise.all(Object.entries(PEOPLE.a).map(async ([k, v]) => {
+    const c = (await L.parseAsync(un(v), '')).animations[0], root = c.tracks.find(t => /Pelvis\.position$/.test(t.name) || /^Bip01\.position$/.test(t.name)), keep = [];
+    for (const t of c.tracks) { const node = t.name.split('.')[0]; if (t.name.endsWith('.scale') || /Footsteps|Helper|Nub$/.test(node)) continue; if (t.name.endsWith('.position') && !/^(Bip01|Bip01_Pelvis)$/.test(node)) continue; keep.push(t); }
+    c.tracks = keep; clips[k] = c;
+  }));
+  let n = 0; const all = Object.entries(PEOPLE.p);
+  await Promise.all(all.map(async ([k, v]) => {
+    const g = await L.parseAsync(un(v.g), ''), T = {}; for (const q in v.t) { T[q] = await loadTex(v.t[q], true); T[q].flipY = false; T[q].needsUpdate = true; }
+    const mats = {}; for (const sp of ['i', 'x']) for (const q in v.t) { const m = mat(`p_${k}_${q}_${sp}`, sp, { map: T[q], roughness: q === 'head' ? .62 : .85 }); if (q === 'opacity') { m.alphaTest = .45; m.side = 2; } mats[q + sp] = m; }
+    PEEPS[k] = { scene: g.scene, mats, sex: /Female/.test(k) ? 'f' : 'm' }; progress(++n / all.length);
+  }));
+  PEEPS.clips = clips;
+}
+function person(kind, act, x, y, z, ry, out, extra = {}) {
+  const src = PEEPS[kind], o = THREE.SkeletonUtils.clone(src.scene); o.traverse(m => { m.matrixAutoUpdate = true; if (!m.isMesh) return; const q = /opacity/.test(m.material.name) ? 'opacity' : /head/.test(m.material.name) ? 'head' : 'body'; m.material = src.mats[q + (out ? 'x' : 'i')]; m.frustumCulled = false; m.receiveShadow = true; });
+  const g = new THREE.Group(); g.add(o); g.position.set(x, y, z); g.rotation.y = ry;
+  const blob = new THREE.Mesh(BLOB.g, BLOB.m); blob.position.y = .025; blob.renderOrder = 2; blob.userData.noAO = 1; blob.scale.setScalar(act === 'sit' ? 0 : 1); g.add(blob);
+  const mx = new THREE.AnimationMixer(o), acts = {}; for (const a of new Set([act, act === 'walk' ? 'idle' : act])) { acts[a] = mx.clipAction(PEEPS.clips[src.sex + '_' + a]); acts[a].play(); acts[a].setEffectiveWeight(a === act ? 1 : 0); } mx.setTime(rnd() * 12);
+  const p = { g, mx, acts, act, x, y, z, ry, acc: 1, outdoor: out, ...extra }; CREW.push(p); return p;
+}
+const BLOB = {};
+function placePeople() {
+  { const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d'), r = q.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(0,0,0,.55)'); r.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = r; q.fillRect(0, 0, 64, 64); BLOB.g = new THREE.PlaneGeometry(.95, .95).rotateX(-Math.PI / 2); BLOB.m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }); }
+  const K = Object.keys(PEEPS).filter(k => k !== 'clips' && !/Chef/.test(k)); let n = 0; const next = () => K[n++ * 5 % K.length];
+  // people at their desks: a spread of the task chairs, always one at reception and two in the stand-up room
+  const seats = [...INST.values()].filter(v => /^chair[ABT]$/.test(v.name)).flatMap(v => v.a).map(c => ({ c, r: ROOMS.find(r => !r.out && Math.abs(r.y - c[1]) < .3 && inPoly(PM(r.q), c[0], c[2])) })).filter(s => s.r), by = new Map(); for (const s of seats) (by.get(s.r) || by.set(s.r, []).get(s.r)).push(s.c);
+  for (const [r, a] of by) { const want = r.k === 'reception' ? 1 : /Sauron/.test(r.n) ? 2 : /^(meet|meetL)$/.test(r.k) ? 0 : r.k === 'office' ? 1 : a.length > 5 ? 2 : a.length > 1 ? 1 : 0; for (let i = 0; i < want; i++) { const c = a[Math.floor((i + .35) * a.length / want)]; person(next(), 'sit', c[0], c[1] - .03, c[2], c[3] + Math.PI, false); } }
+  const at = (kind, act, px, py, y, deg, out) => { const [x, z] = P(px, py); return person(kind, act, x, y, z, deg * Math.PI / 180, out); };
+  at('Female_Adult_08', 'talk', 575, 300, 0, 80, true); at('Male_Adult_11', 'idle', 587, 299, 0, -95, true); at('Male_Adult_08', 'talk', 512, 226, 0, 20, false); at('Female_Adult_01', 'idle', 517, 239, 0, 195, false);
+  at('Male_Adult_16', 'talk', 236, 452, 1.2, 100, false); at('Female_Adult_09', 'idle', 249, 455, 1.2, -80, false); at('Chef_Female_01', 'idle', 236, 734, 1.2, 0, false);
+  // walkers go back and forth along these plan points
+  for (const [k, pts, out] of WALKS) { const w = pts.map(([a, b]) => P(a, b)); person(k, 'walk', w[0][0], 0, w[0][1], 0, out, { way: w, i: 1, d: 1, pause: 0, sp: 1.4 }); }
+}
+const WALKS = [['Male_Adult_02', [[398, 292], [404, 480], [410, 680]], true], ['Female_Adult_05', [[475, 282], [560, 284], [672, 286]], true], ['Male_Adult_08', [[812, 700], [700, 705], [545, 712]], false], ['Female_Adult_08', [[781, 480], [779, 400], [777, 312]], false], ['Male_Adult_16', [[470, 678], [600, 668], [760, 660]], true]];
+function crew(dt) {
+  const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z, fx = -Math.sin(G.yaw), fz = -Math.cos(G.yaw);
+  for (const p of CREW) {
+    if (p.way) {
+      const near = Math.hypot(G.x - p.x, G.z - p.z) < 1.15 && Math.abs(G.y - p.y) < 1.5; const w = p.way[p.i], dx = w[0] - p.x, dz = w[1] - p.z, d = Math.hypot(dx, dz); let v = 0;
+      if (p.pause > 0) p.pause -= dt; else if (!near) { v = 1; if (d < .12) { if (p.i + p.d < 0 || p.i + p.d >= p.way.length) { p.d *= -1; p.pause = 3 + Math.random() * 5; } p.i += p.d; } else { p.x += dx / d * p.sp * dt; p.z += dz / d * p.sp * dt; const a = Math.atan2(dx, dz); let e = a - p.ry; e = Math.atan2(Math.sin(e), Math.cos(e)); p.ry += e * Math.min(1, dt * 5); } }
+      p.v = (p.v || 0) + (v - (p.v || 0)) * Math.min(1, dt * 7); p.acts.walk.setEffectiveWeight(p.v); p.acts.idle.setEffectiveWeight(1 - p.v); p.g.position.set(p.x, p.y, p.z); p.g.rotation.y = p.ry;
+    }
+    const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz, (p.y + 1 - cy) * 2.5), vis = d < (p.outdoor ? 42 : 15) && (d < 3 || dx * fx + dz * fz > .42 * Math.hypot(dx, dz)) && (!p.outdoor || p.way || !G.rain);
+    // hidden people leave the scene, so their bones cost nothing
+    if (vis !== !!p.g.parent) vis ? scene.add(p.g) : scene.remove(p.g); p.g.visible = vis;
+    if (!vis) { p.acc += dt; continue; } p.acc += dt; if (p.acc > (d > 16 ? .1 : d > 9 ? .045 : 0)) { p.mx.update(Math.min(p.acc, .2)); p.acc = 0; }
+    // you cannot walk through a standing colleague
+    if (p.act !== 'sit' && G.mode === 'play' && Math.abs(G.y - p.y) < 1) { const ex = G.x - p.x, ez = G.z - p.z, e = Math.hypot(ex, ez); if (e < .5 && e > .01) { const [x, z] = resolve(p.x + ex / e * .5, p.z + ez / e * .5, G.y), f = floorAt(x, z, G.y); if (Math.abs(f - G.y) < .5) { G.x = x; G.z = z; } } }
+  }
+}
+
+/* ---------- rain ---------- */
+let rainM; const dryR = [];
+function buildRain() {
+  const n = 2600, p = new Float32Array(n * 6), e = new Float32Array(n * 2), sd = new Float32Array(n * 6); for (let i = 0; i < n; i++) { const a = [Math.random() * 26, Math.random() * 13, Math.random() * 26]; for (const k of [0, 1]) { sd.set(a, (i * 2 + k) * 3); e[i * 2 + k] = k; } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('sd', new THREE.BufferAttribute(sd, 3)); g.setAttribute('en', new THREE.BufferAttribute(e, 1));
+  // a small mask of the roofs keeps the rain out of the building
+  const N = 512, c = document.createElement('canvas'); c.width = c.height = N; const q = c.getContext('2d'), poly = (a, f) => { q.fillStyle = f; q.beginPath(); a.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo']((x + 50) / 100 * N, (z + 50) / 100 * N)); q.closePath(); q.fill(); };
+  q.fillStyle = '#000'; q.fillRect(0, 0, N, N); poly(OUTM, '#fff'); poly(PM(COURT), '#000'); poly(PM([[262, 321], [331, 321], [340, 549], [320, 571], [331, 693], [276, 694]]), '#000'); poly(PM([[368, 181], [424, 181], [424, 262], [368, 262]]), '#fff'); poly(PM([[700, 323], [767, 322], [773, 567], [707, 567]]), '#fff'); const mk = new THREE.CanvasTexture(c); mk.flipY = false;
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: WIND, mk: { value: mk }, cp: { value: new THREE.Vector3() }, o: { value: .3 } }, vertexShader: 'attribute vec3 sd; attribute float en; uniform float t; uniform vec3 cp; uniform sampler2D mk; varying float a; void main(){ vec3 q=sd; q.y-=t*8.5; q.x+=t*.7; q=mod(q-cp+vec3(13.,4.,13.),vec3(26.,13.,26.))-vec3(13.,4.,13.)+cp; float r=texture2D(mk,(q.xz+50.)/100.).r; a=(1.-r)*(.35+.65*en)*smoothstep(13.,6.,length(q.xz-cp.xz)); q.y+=en*.28; q.x-=en*.023; gl_Position=projectionMatrix*viewMatrix*vec4(q,1.); if(r>.5||q.y<-.1) gl_Position=vec4(2.,2.,2.,1.); }', fragmentShader: 'uniform float o; varying float a; void main(){ gl_FragColor=vec4(vec3(.78,.84,.9),a*o); }' });
+  rainM = new THREE.LineSegments(g, m); rainM.frustumCulled = false; rainM.visible = false; rainM.renderOrder = 8; rainM.userData.noAO = 1; scene.add(rainM);
+}
+function setRain(on) {
+  G.rain = on; if (!rainM) return; rainM.visible = on; rainM.material.uniforms.o.value = G.tod === 'night' ? .16 : .3; const t = TOD[G.tod], f = on ? 1 : 0;
+  sun.intensity = t.si * (on ? .12 : 1); skyBall.material.map = envs[on && G.tod === 'day' ? 'dusk' : G.tod].jpg; skyBall.material.color.setScalar(t.bg * (on ? .8 : 1)); if (on) skyBall.material.color.multiply(col('#c3d2cf')); scene.fog.density = t.fd * (on ? 3.2 : 1); if (on) scene.fog.color.set(G.tod === 'night' ? '#0a0d13' : G.tod === 'dusk' ? '#6d6a72' : '#8f9aa5'); else scene.fog.color.set(t.fog);
+  for (const n of ['cobble', 'xstone', 'deck', 'slate', 'clay', 'gravel']) { const m = MAT[n]; if (!m) continue; m.userData.dry ??= [m.roughness, m.color.getHex()]; m.roughness = m.userData.dry[0] * (on ? .38 : 1); m.color.setHex(m.userData.dry[1]); if (on) m.color.multiplyScalar(.66); }
+  for (const m of Object.values(MAT)) if (m.isMeshStandardMaterial && m.userData.space === 'x') { m.userData.envDry ??= {}; m.envMapIntensity = (m.userData.envBase ?? m.envMapIntensity) * (on ? .62 : 1); }
+  GI.giW.value.set(...GIW[G.tod]); if (on) { GI.giW.value.x *= .45; GI.giW.value.y *= .1; GI.giW.value.z *= .1; }
+}
+
+/* ---------- recorded sound ---------- */
+const BUF = {}, LOOP = {};
+async function loadSounds() { for (const k in SOUNDS) try { BUF[k] = await AC.decodeAudioData(Uint8Array.from(atob(SOUNDS[k]), c => c.charCodeAt(0)).buffer); } catch { } for (const k of ['birds', 'wind', 'rain']) if (BUF[k]) { const s = AC.createBufferSource(), g = AC.createGain(), f = AC.createBiquadFilter(); s.buffer = BUF[k]; s.loop = true; g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 16000; s.connect(f).connect(g).connect(master); s.start(); LOOP[k] = { g, f }; } }
+function play(k, v, rate = 1) { if (!BUF[k]) return false; const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = BUF[k]; s.playbackRate.value = rate * (.94 + Math.random() * .12); g.gain.value = v; s.connect(g).connect(master); s.start(); return true; }
+function ambience() { // muffled indoors
+  if (!AC || !LOOP.wind) return; const inn = G.room && !G.room.out, t = AC.currentTime, set = (k, v, f) => { LOOP[k]?.g.gain.setTargetAtTime(v, t, .5); LOOP[k]?.f.frequency.setTargetAtTime(f, t, .3); };
+  set('birds', G.tod === 'night' || G.rain ? 0 : inn ? .05 : .5, inn ? 900 : 16000); set('wind', inn ? .04 : .22, inn ? 400 : 9000); set('rain', G.rain ? inn ? .22 : .7 : 0, inn ? 700 : 16000);
+}
+let stepN = 0;
+function stepSound(v) { const r = G.room, s = r && !r.out ? /carpet|oak/.test(r.fm || 'oak') || r.y > 2 ? 'wood' : 'stone' : inPoly(PM(COURT), G.x, G.z) || Math.hypot(G.x, G.z) < 60 ? 'stone' : 'grass'; return play(s + (stepN++ % 4), v); }

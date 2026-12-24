@@ -55,7 +55,7 @@ function makeMaterials() {
   em('lamp', '#fff0d8', 2.6); em('warm', '#ffb765', 5); em('screen', '#9fc9ea', .9); em('velux', '#dcecff', 2.2);
 }
 function applyEnv(ext, int, kx, ki) {
-  for (const m of Object.values(MAT)) if (m.isMeshStandardMaterial) { const x = m.userData.space === 'x'; m.envMap = x ? ext : int; m.envMapIntensity = (x ? kx : ki) * (m.name === 'e' ? 1.4 : m.name === 'ceil' ? 1.25 : 1); m.needsUpdate = true; }
+  for (const m of Object.values(MAT)) if (m.isMeshStandardMaterial) { const x = m.userData.space === 'x'; m.envMap = x ? ext : int; m.userData.envBase = m.envMapIntensity = (x ? kx : ki) * (m.name === 'e' ? 1.4 : m.name === 'ceil' ? 1.25 : 1); m.needsUpdate = true; }
 }
 
 /* ---------- geometry buckets, one mesh per material and area ---------- */
@@ -136,6 +136,8 @@ function wall(w, st) {
       quad(rev, pt(u, -h, hu), pt(v, -h, hv), pt(v, h, hv), pt(u, h, hu)); if (y0 > st.y0 + .05) { quad(L, pt(u, h, y0), pt(v, h, y0), pt(v, 0, y0), pt(u, 0, y0)); quad(Rm, pt(u, 0, y0), pt(v, 0, y0), pt(v, -h, y0), pt(u, -h, y0)); }
       const endA = capA === 2 && ext, endB = capB === 2 && ext; if (k === 0 && endA) quad(rev, pt(u, h, y0), pt(u, -h, y0), pt(u, -h, hu), pt(u, h, hu)); else if (k === 0 && capA) { quad(L, pt(u, h, y0), pt(u, 0, y0), pt(u, 0, hu), pt(u, h, hu)); quad(Rm, pt(u, 0, y0), pt(u, -h, y0), pt(u, -h, hu), pt(u, 0, hu)); } if (k === n - 1 && endB) quad(rev, pt(v, -h, y0), pt(v, h, y0), pt(v, h, hv), pt(v, -h, hv)); else if (k === n - 1 && capB) { quad(Rm, pt(v, -h, y0), pt(v, 0, y0), pt(v, 0, hv), pt(v, -h, hv)); quad(L, pt(v, 0, y0), pt(v, h, y0), pt(v, h, hv), pt(v, 0, hv)); }
     }
+    // skirting boards, and a double socket on the longer runs
+    if (y0 <= st.y0 + .05 && y1 > st.y0 + 1 && st.lvl !== 9 && st.lvl >= 0) for (const [face, o] of [[L, 1], [Rm, -1]]) if (face === 'i' && s1 - s0 > .12) { bar(Math.max(0, s0), Math.min(len, s1), st.y0, st.y0 + .09, .014, o * (t / 2 + .007), 'white'); if (s1 - s0 > 1.7) { const q = s0 + (s1 - s0) * .3; bar(q, q + .15, st.y0 + .28, st.y0 + .36, .012, o * (t / 2 + .006), 'white'); for (const e of [.038, .112]) bar(q + e - .018, q + e + .018, st.y0 + .302, st.y0 + .338, .004, o * (t / 2 + .013), 'dark'); } }
     const m = (s0 + s1) / 2, c = pt(m, 0, 0); collider(c.x, c.z, Math.atan2(dz, dx), (s1 - s0) / 2, t / 2, y0, y1);
   }
   const O = ops.map(([ty, f, g, sill, head]) => {
@@ -161,6 +163,7 @@ function wall(w, st) {
       if (o.ty === 'g') { const n = Math.round(W / 1.1); for (let i = 1; i < n; i++) bar(o.s0 + W * i / n - .022, o.s0 + W * i / n + .022, o.y0, o.y1, .06); }
       pane(o.s0 + f, o.s1 - f, o.y0 + f, o.y1 - f);
       if (ext && o.ty === 'w') { bar(o.s0 - .12, o.s1 + .12, o.y0 - .13, o.y0, .1, side * (t / 2 + .02), 'blue'); bar(o.s0 - .14, o.s1 + .14, o.y1, o.y1 + .19, .06, side * t / 2, 'blue'); bar(o.s0 - .13, o.s0, o.y0, o.y1, .05, side * t / 2, 'blue'); bar(o.s1, o.s1 + .13, o.y0, o.y1, .05, side * t / 2, 'blue');
+        if ((side > 0 ? Rm : L) === 'i' && W > .7 && o.y0 - st.y0 > .8 && o.y0 - st.y0 < 1.1) { const q = -side * (t / 2 + .075), r0 = o.s0 + .02, r1 = o.s1 - .02; bar(r0, r1, st.y0 + .14, st.y0 + .7, .07, q, 'white'); for (let i = 0; i < W / .09 - 1; i++) bar(r0 + .04 + i * .09, r0 + .05 + i * .09, st.y0 + .18, st.y0 + .66, .004, q - side * .036, 'grey'); bar(r1, r1 + .05, st.y0 + .16, st.y0 + .2, .04, q, 'steel'); }
         if (t > .25) bar(o.s0, o.s1, o.y0 - .03, o.y0 + .012, t * .5, -side * t * .27, 'wood'); }
     } else if (o.ty === 'd' || o.ty === 'D') {
       bar(o.s0, o.s0 + .05, o.y0, o.y1, Math.min(t + .02, .16)); bar(o.s1 - .05, o.s1, o.y0, o.y1, Math.min(t + .02, .16)); bar(o.s0, o.s1, o.y1 - .05, o.y1, Math.min(t + .02, .16));

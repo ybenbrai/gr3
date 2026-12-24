@@ -5,6 +5,7 @@ Open `index.html` in Chrome (tested). Other recent browsers with WebGL 2 should 
 - `src/plan.js`: the building, traced from the floor plans. Walls, doors, rooms, roofs, trees, ducks. Edit this to change the layout.
 - `src/build.js`: materials, walls, roofs, stairs, collision
 - `src/props.js`: furniture, garden, cars, landscape
+- `src/life.js`: baked indoor light, people, rain, recorded sounds
 - `src/game.js`: movement, light, sound, map, tasks
 
 ## Sources
@@ -12,4 +13,8 @@ Open `index.html` in Chrome (tested). Other recent browsers with WebGL 2 should 
 - Layout: the three GR3 floor plans
 - Footprint and surroundings: © OpenStreetMap contributors (ODbL)
 - Roof and ground heights, garden and parking layout: Service public de Wallonie, LiDAR 2021-2022 and latest orthophoto
-- Materials, skies and some furniture: Poly Haven (CC0). Font: Caveat (OFL). Engine: three.js (MIT)
+- People and their movement: Microsoft Rocketbox avatars (MIT, © 2020 Microsoft)
+- Recorded sounds: OpenGameArt contributors (CC0)
+- Materials, skies, leaves and some furniture: Poly Haven (CC0). Font: Caveat (OFL). Engine: three.js (MIT)
+
+Indoor light in `assets/light.js` was calculated from the building in `src/plan.js`. If you move walls or windows, the light there will not follow until it is recalculated.
