@@ -1,22 +1,24 @@
 /* Baked indoor light, colleagues, weather and recorded sound. */
 
 /* ---------- baked light: a 3D grid of [sky, midday sun, evening sun, lamps] ---------- */
-const GI = { giVol: { value: null }, giO: { value: new THREE.Vector3() }, giS: { value: new THREE.Vector3() }, giMax: { value: new THREE.Vector4() }, giW: { value: new THREE.Vector4(9, 4, 0, 1.9) } };
+const GI = { giVol: { value: null }, giN: { value: .62 }, giO: { value: new THREE.Vector3() }, giS: { value: new THREE.Vector3() }, giMax: { value: new THREE.Vector4() }, giW: { value: new THREE.Vector4(9, 4, 0, 1.9) } };
 const GIW = { day: [9, 4, 0, 1.75], dusk: [3, 0, 5, 2.1], night: [.12, 0, 0, 2.3] };
 async function loadLight() {
   const L = LIGHT, bin = Uint8Array.from(atob(L.d), c => c.charCodeAt(0)), d = new Uint8Array(await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+  if (L.dl) for (let i = 4; i < d.length; i++) d[i] += d[i - 4];
   const t = new THREE.Data3DTexture(d, ...L.n); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
-  GI.giVol.value = t; GI.giO.value.set(...L.o).addScalar(-L.c / 2); GI.giS.value.set(...L.n).multiplyScalar(L.c); GI.giMax.value.set(...L.max);
-  for (const m of new Set(Object.values(MAT))) if (m.isMeshStandardMaterial && m.userData.space === 'i') lightMat(m);
+  GI.giVol.value = t; GI.giO.value.set(...L.o).addScalar(-L.c / 2); GI.giS.value.set(...L.n).multiplyScalar(L.c); GI.giMax.value.set(...L.max); GI.giN.value = L.c * 1.25;
+  for (const m of new Set(Object.values(MAT))) if (m.isMeshStandardMaterial && m.userData.space === 'i' && m.name !== 'iglass') lightMat(m);
 }
 function lightMat(m) {
   const old = m.onBeforeCompile; m.onBeforeCompile = function (q, r) {
-    old?.call(this, q, r); Object.assign(q.uniforms, GI);
+    old?.call(this, q, r); Object.assign(q.uniforms, GI, RF);
     q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGiP;').replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 gq = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n gq = instanceMatrix * gq;\n#endif\n vGiP = (modelMatrix * gq).xyz; }');
-    q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGiP; uniform sampler3D giVol; uniform vec3 giO, giS; uniform vec4 giMax, giW;')
+    q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\n' + RF_PARS + ' uniform float giN; uniform sampler3D giVol; uniform vec3 giO, giS; uniform vec4 giMax, giW;')
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-      { vec3 gn = inverseTransformDirection(geometryNormal, viewMatrix); vec4 gv = texture(giVol, (vGiP + gn * .62 - giO) / giS); gv *= gv * giMax; float g = dot(gv, giW); g = max(.06, 1.3 * g / (1. + .3 * g));
-        iblIrradiance *= g; radiance *= mix(g, 1., .15); }`);
+      { vec3 gn = inverseTransformDirection(geometryNormal, viewMatrix); vec4 gv = texture(giVol, (vGiP + gn * mix(giN, .68, step(.12, abs(gn.y)) * step(abs(gn.y), .96)) - giO) / giS); gv *= gv * giMax; float g = dot(gv, giW); g = max(.06, 1.3 * g / (1. + .3 * g));
+        iblIrradiance *= g; radiance *= mix(g, 1., .15);
+        if (rOn > 0. && material.roughness < .85) { float k = rOn * inBox(vGiP, rLo, rHi, .12); if (k > 0.) { vec3 rr = wDir(reflect(-geometryViewDir, geometryNormal)); radiance = mix(radiance, boxCube(rT, vGiP, rr, rLo, rHi, rC, rLod(material.roughness)), k * smoothstep(.85, .6, material.roughness)); } } }`);
   }; m.customProgramCacheKey = () => 'gi'; // one shared program m.needsUpdate = true;
 }
 
@@ -71,7 +73,7 @@ function crew(dt) {
     }
     const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz, (p.y + 1 - cy) * 2.5), vis = d < (p.outdoor ? 42 : 15) && (d < 3 || dx * fx + dz * fz > .42 * Math.hypot(dx, dz)) && (!p.outdoor || p.way || !G.rain);
     // hidden people leave the scene, so their bones cost nothing
-    if (vis !== !!p.g.parent) vis ? scene.add(p.g) : scene.remove(p.g); p.g.visible = vis;
+    if (vis !== !!p.g.parent) vis ? scene.add(p.g) : scene.remove(p.g); p.g.visible = vis && (p.roomId === undefined || p.roomId < 0 || !VS.seen || VS.seen[p.roomId]);
     if (!vis) { p.acc += dt; continue; } p.acc += dt; if (p.acc > (d > 16 ? .1 : d > 9 ? .045 : 0)) { p.mx.update(Math.min(p.acc, .2)); p.acc = 0; }
     // you cannot walk through a standing colleague; walkers stop and let you squeeze past
     if (!p.way && p.act !== 'sit' && G.mode === 'play' && Math.abs(G.y - p.y) < 1) { const ex = G.x - p.x, ez = G.z - p.z, e = Math.hypot(ex, ez); if (e < .5 && e > .01) { const [x, z] = resolve(p.x + ex / e * .5, p.z + ez / e * .5, G.y), f = floorAt(x, z, G.y); if (Math.abs(f - G.y) < .5) { G.x = x; G.z = z; } } }

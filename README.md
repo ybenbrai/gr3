@@ -5,6 +5,8 @@ Open `index.html` in Chrome (tested). Other recent browsers with WebGL 2 should 
 - `src/plan.js`: the building, traced from the floor plans. Walls, doors, rooms, roofs, trees, ducks. Edit this to change the layout.
 - `src/build.js`: materials, walls, roofs, stairs, collision
 - `src/props.js`: furniture, garden, cars, landscape
+- `src/real.js`: weathering, reflections, contact shadows, skipping rooms that cannot be seen
+- `src/roads.js`: public roads, village, cars, traffic
 - `src/life.js`: baked indoor light, people, rain, recorded sounds
 - `src/play.js`: driving, talking, the Duck Attack arcade game
 - `src/game.js`: movement, light, sound, map, tasks
@@ -12,10 +14,11 @@ Open `index.html` in Chrome (tested). Other recent browsers with WebGL 2 should 
 ## Sources
 
 - Layout: the three GR3 floor plans
-- Footprint and surroundings: © OpenStreetMap contributors (ODbL)
+- Footprint, public roads and village buildings: © OpenStreetMap contributors (ODbL). `assets/roads.js` is derived from it and is under the same licence. House heights and looks are estimates
+- Car: Blender "Car Demo" by Mike Pan (CC0), simplified and without badges
 - Roof and ground heights, garden and parking layout: Service public de Wallonie, LiDAR 2021-2022 and orthophotos from 2021 to 2026
 - People and their movement: Microsoft Rocketbox avatars (MIT, © 2020 Microsoft)
 - Recorded sounds: OpenGameArt contributors (CC0)
 - Materials, skies, leaves and some furniture: Poly Haven (CC0). Font: Caveat (OFL). Engine: three.js (MIT)
 
-Indoor light in `assets/light.js` was calculated from the building in `src/plan.js`. If you move walls or windows, the light there will not follow until it is recalculated.
+Indoor light in `assets/light.js` was calculated from the building in `src/plan.js`. If you move walls or windows, the light there will not follow until it is recalculated. The same goes for `assets/vis.js`, which lists the rooms visible from each spot.

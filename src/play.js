@@ -8,7 +8,8 @@ function buildFleet() { // every parked Odoo car can be taken; it leaves its ins
 const carAxis = c => [Math.cos(c.r), -Math.sin(c.r)];
 function carHits(x, z, r, y) { // how many points of the outline touch something
   const c = Math.cos(r), s = -Math.sin(r); let n = 0;
-  for (const a of [-1.95, -.95, 0, .95, 1.95]) for (const b of [-.66, .66]) { const px = x + c * a - s * b, pz = z + s * a + c * b, f = floorAt(px, pz, y + .1, .35), [rx, rz] = resolve(px, pz, y); if (f < y - .55 || Math.hypot(rx - px, rz - pz) > .015 || Math.hypot(px, pz) > 130) n++; }
+  for (const a of [-1.95, -.95, 0, .95, 1.95]) for (const b of [-.66, .66]) { const px = x + c * a - s * b, pz = z + s * a + c * b, f = floorAt(px, pz, y + .1, .35), [rx, rz] = resolve(px, pz, y); if (f < y - .55 || Math.hypot(rx - px, rz - pz) > .015 || Math.hypot(px, pz) > 590) n++; }
+  for (const t of TR.c || []) { const dx = t.x - x, dz = t.z - z, u = dx * c + dz * s, w = -dx * s + dz * c; if (Math.abs(u) < 4.4 && Math.abs(w) < 1.9) n += 24.4 - Math.abs(u); } // counts more the deeper you are, so you can back out but not push through
   for (const p of CREW) if (!(p.outdoor && !p.way && G.rain) && Math.abs(p.y - y) < 1.2) { const dx = p.x - x, dz = p.z - z, u = dx * c + dz * s, w = -dx * s + dz * c; if (Math.abs(u) < 2.8 && Math.abs(w) < 1.35) n += 20; }
   return n;
 }
@@ -17,11 +18,11 @@ const carInWay = (x, z, y) => FLEET.some(c => { if (!c.g || Math.abs(c.y - y) > 
 function freeCollider(c) { const k = COL.find(k => Math.abs(k.cx - c.x) < .02 && Math.abs(k.cz - c.z) < .02 && k.hw > 2); if (k) { k.cx = k.cz = 1e4; k.y0 = k.y1 = -99; } }
 function enterCar(c) {
   if (!c.g) { // swap the instance for a car of its own
-    c.g = new THREE.Group(); for (const p of KIND.carOdoo.parts) { const m = new THREE.Mesh(p.geo, p.mat); m.castShadow = !p.mat.transparent; m.receiveShadow = true; c.g.add(m); }
+    c.g = ownCar(c);
     const b = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 2.7).rotateX(-Math.PI / 2), BLOB.m); b.position.y = .03; b.userData.noAO = 1; c.g.add(b); c.g.rotation.order = 'YXZ'; scene.add(c.g);
-    const zero = new THREE.Matrix4().makeScale(0, 0, 0); statics.traverse(m => { if (m.userData.set === c.set) { m.setMatrixAt(c.i, zero); m.instanceMatrix.needsUpdate = true; } });
+    c.set.cars.gone.add(c.i); sortCars(cam.position, true);
   }
-  freeCollider(c); c.g.children.forEach(m => m.castShadow = false); c.v = 0; c.steer = 0; c.out = 0; c.pitch ??= 0; G.car = c; G.yaw = c.r - HP; G.pitch = -.12; G.amp = 0; G.shadow = null; sfx('door', .5);
+  freeCollider(c); c.g.traverse(m => m.castShadow = false); c.v = 0; c.steer = 0; c.out = 0; c.pitch ??= 0; G.car = c; G.yaw = c.r - HP; G.pitch = -.12; G.amp = 0; G.shadow = null; sfx('door', .5);
   if (AC && !engine) { const o = AC.createOscillator(), o2 = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(); o.type = 'sine'; o2.type = 'triangle'; f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g).connect(master); o.start(); o2.start(); engine = { o, o2, g }; }
   toast('Company car', TOUCH ? 'Left thumb drives, right thumb looks round.' : 'W A S D to drive, Space for the horn, E to get out.');
 }
@@ -29,7 +30,7 @@ function leaveCar(force) {
   const c = G.car; if (!c) return true; if (!force && Math.abs(c.v) > 1.5) return false; const [ax, az] = carAxis(c); let spot = null;
   collider(c.x, c.z, -c.r, 2.1, .9, c.y, c.y + 1.4); for (const [a, b] of [[.2, -1.35], [.2, 1.35], [-2.6, 0], [2.6, 0], [-1.5, -1.5], [-1.5, 1.5]]) { const x = c.x + ax * a - az * b, z = c.z + az * a + ax * b, [rx, rz] = resolve(x, z, c.y), f = floorAt(x, z, c.y + .2); if (Math.hypot(rx - x, rz - z) < .05 && Math.abs(f - c.y) < .5) { spot = [x, z, f]; break; } }
   if (!spot && !force) { freeCollider(c); toast('No room to get out here', 'Move the car a little.'); return false; }
-  c.v = 0; if (spot) Object.assign(G, { x: spot[0], z: spot[1], y: spot[2] }); Object.assign(G, { vy: 0, sx: 0, sz: 0, eye: G.y, car: null, shadow: null }); c.g.children.forEach(m => m.castShadow = m.material !== BLOB.m && !m.material.transparent); if (engine) engine.g.gain.value = 0; sfx('door', .5); return true;
+  c.v = 0; if (spot) Object.assign(G, { x: spot[0], z: spot[1], y: spot[2] }); Object.assign(G, { vy: 0, sx: 0, sz: 0, eye: G.y, car: null, shadow: null }); c.g.traverse(m => { if (m.isMesh) m.castShadow = m.material !== BLOB.m && !m.material.transparent; }); if (engine) engine.g.gain.value = 0; sfx('door', .5); return true;
 }
 function drive(dt) {
   const c = G.car, k = G.keys; let go = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0), st = (k.KeyA || k.ArrowLeft ? 1 : 0) - (k.KeyD || k.ArrowRight ? 1 : 0); if (G.joy) { go = -G.joy[1]; st = -G.joy[0]; }
@@ -37,7 +38,7 @@ function drive(dt) {
   const r = c.r + c.v * Math.tan(c.steer * .6 / (1 + Math.abs(c.v) * .07)) / 2.64 * dt, [ax, az] = [Math.cos(r), -Math.sin(r)], x = c.x + ax * c.v * dt, z = c.z + az * c.v * dt;
   if (c.v) { const now = carHits(c.x, c.z, c.r, c.y), nx = carHits(x, z, r, c.y); c.out = (c.out || 0) + Math.abs(c.v) * dt; if (nx > now && !(now && nx < 9 && c.out < 3)) { if (Math.abs(c.v) > 2.5) sfx('step', .9); c.v *= -.15; if (Math.abs(c.v) < .25) c.v = 0; } else { c.x = x; c.z = z; c.r = r; } }
   const [fx, fz] = carAxis(c), F = floorAt(c.x + fx * 1.3, c.z + fz * 1.3, c.y + .2), B = floorAt(c.x - fx * 1.3, c.z - fz * 1.3, c.y + .2); if (F > -9 && B > -9) { c.y += ((F + B) / 2 - c.y) * Math.min(1, dt * 10); c.pitch += (Math.atan((F - B) / 2.6) - c.pitch) * Math.min(1, dt * 8); }
-  c.g.position.set(c.x, c.y, c.z); c.g.rotation.set(0, c.r, c.pitch, 'YXZ'); Object.assign(G, { x: c.x, z: c.z, y: c.y, eye: c.y, vy: 0, ground: true, swim: false });
+  c.g.position.set(c.x, c.y, c.z); c.g.rotation.set(0, c.r, c.pitch, 'YXZ'); c.roll = (c.roll || 0) - c.v * dt / .345; for (const w of c.wheels) { w.sp.rotation.z = c.roll; if (w.front) w.w.rotation.y = c.steer * .5; } Object.assign(G, { x: c.x, z: c.z, y: c.y, eye: c.y, vy: 0, ground: true, swim: false });
   if (Math.abs(c.v) > .6) { let e = c.r - HP - G.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); G.yaw += e * Math.min(1, dt * 2.2); }
   if (k.Space && !c.horn && AC && !G.mute) { tone(415, 412, .35, .12, 'sawtooth'); tone(523, 520, .35, .1, 'sawtooth'); } c.horn = !!k.Space;
   if (engine) { const s = Math.abs(c.v); engine.g.gain.value = G.mute ? 0 : .012 + s * .004; engine.o.frequency.value = 95 + s * 34; engine.o2.frequency.value = 190 + s * 51; }

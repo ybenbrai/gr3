@@ -35,7 +35,7 @@ function setTime(k) {
   G.tod = k; const t = TOD[k], e = envs[k]; applyEnv(e.ext, e.int, t.kx, t.ki); renderer.toneMappingExposure = t.exp;
   skyBall.material.map = e.jpg; skyBall.material.color.setScalar(t.bg); skyBall.material.needsUpdate = true; skyBall.rotation.y = e.rot; scene.fog.color.set(t.fog); scene.fog.density = t.fd;
   sun.color.set(t.sun); sun.intensity = t.si; sun.userData.dir = V3(...t.dir).normalize(); G.shadow = null;
-  MAT.velux.emissiveIntensity = t.vel; MAT.velux.emissive.set(k === 'dusk' ? '#ffc59a' : '#dcecff'); MAT.warm.emissiveIntensity = k === 'day' ? 1.6 : 6; MAT.lamp.emissiveIntensity = k === 'night' ? 2.2 : 2.6; bloom.strength = k === 'night' ? .28 : .1;
+  MAT.velux.emissiveIntensity = t.vel; MAT.velux.emissive.set(k === 'dusk' ? '#ffc59a' : '#dcecff'); MAT.slamp.emissiveIntensity = k === 'day' ? 0 : 7; MAT.hlit.emissiveIntensity = { day: 0, dusk: .5, night: 1.1 }[k]; MAT.carlamp.emissiveIntensity = k === 'day' ? .2 : 1.2; MAT.warm.emissiveIntensity = k === 'day' ? 1.6 : 6; MAT.lamp.emissiveIntensity = k === 'night' ? 2.2 : 2.6; bloom.strength = k === 'night' ? .28 : .1;
   document.body.dataset.tod = k; $('tod').textContent = { day: 'Midday', dusk: 'Sunset', night: 'Night' }[k]; setRain(!!G.rain);
 }
 
@@ -163,7 +163,7 @@ function size() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixe
 
 /* ---------- main loop ---------- */
 function placeSun() { const p = cam.position, k = G.mode === 'title' ? 70 : 34; const key = Math.round(p.x / 4) + ',' + Math.round(p.z / 4) + k; if (G.shadow === key) return; G.shadow = key; const c = sun.shadow.camera; if (c.right !== k) { c.left = c.bottom = -k; c.right = c.top = k; c.updateProjectionMatrix(); } const t = G.mode === 'title' ? V3(0, 0, 0) : V3(Math.round(p.x / 4) * 4, 0, Math.round(p.z / 4) * 4); sun.target.position.copy(t); sun.position.copy(t).addScaledVector(sun.userData.dir, 120); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; }
-function lamps() { const p = cam.position, l = G.y; const near = LAMPS.map(a => [Math.hypot(a[0] - p.x, (a[1] - p.y) * 2.2, a[2] - p.z), a]).sort((a, b) => a[0] - b[0]); const t = TOD[G.tod]; POOLL.forEach((L, i) => { const [d, a] = near[i]; L.position.set(a[0], a[1] - .1, a[2]); L.intensity = (a[3] ? (G.tod === 'day' ? 0 : 7) : t.lamp * .5) * Math.max(0, 1 - d / 13); }); }
+function lamps() { const p = cam.position, l = G.y; const near = LAMPS.map(a => [Math.hypot(a[0] - p.x, (a[1] - p.y) * 2.2, a[2] - p.z), a]).sort((a, b) => a[0] - b[0]); const t = TOD[G.tod]; POOLL.forEach((L, i) => { const [d, a] = near[i]; L.position.set(a[0], a[1] - .1, a[2]); L.intensity = (a[3] ? (G.tod === 'day' ? 0 : a[3] > 1 ? 34 : 7) : t.lamp * .5) * Math.max(0, 1 - d / 13); }); }
 let last = 0, ft = 16, slow = 0;
 function loop(now) {
   requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000 || .016); ft += (now - last - ft) * .05; last = now; G.frame = (G.frame || 0) + 1; tick(dt, now / 1000); composer.render(dt);
@@ -176,7 +176,7 @@ function tick(dt, t) {
     if (G.frame % 2 === 0) miniMap(); }
   updateDoors(dt); placeSun(); lamps(); headlights(); crew(dt); moveLift(dt); if (rainM.visible) rainM.material.uniforms.cp.value.copy(cam.position); skyBall.position.copy(cam.position); waterN.offset.set(t * .018, t * .011); WIND.value = t; duckMeshes[0] && (duckMeshes[0].position.y = duckMeshes[0].userData.y - .03 + Math.sin(t * 1.7) * .02, duckMeshes[0].rotation.y = t * .22); $('view').classList.toggle('under', cam.position.y < -.1 && G.swim);
   const T = TASKS[G.task]; pin.visible = G.mode === 'play' && !!T; if (T) { const [x, z] = P(T.at[0], T.at[1]), d = Math.hypot(x - cam.position.x, z - cam.position.z); pin.position.set(x, T.at[2] + 2.15 + Math.sin(t * 2) * .06, z); pin.scale.setScalar(Math.max(.3, d * .032)); }
-  scene.updateMatrixWorld(); // once per frame, not once per render pass
+  cullRooms(cam.position); sortCars(cam.position); traffic(dt); scene.updateMatrixWorld(); probes(dt); // once per frame, not once per render pass
 }
 async function boot() {
   const bar = (a, t) => { $('bar').style.width = Math.round(a * 100) + '%'; $('msg').textContent = t; }, rest = () => new Promise(r => setTimeout(r, 20));
@@ -184,8 +184,8 @@ async function boot() {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = THREE.AgXToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
   cam = new THREE.PerspectiveCamera(68, 1, .06, 900); cam.rotation.order = 'YXZ'; pmrem = new THREE.PMREMGenerator(renderer); scene.fog = new THREE.FogExp2('#b9cbdc', .0016);
   OUTM = PM(OUTLINE); await document.fonts?.load('700 40px Caveat').catch(() => { });
-  await loadTextures(a => bar(a * .3, 'Laying slate, brick and oak')); makeMaterials(); makeKinds(); makeArt(); makePlantKinds(); await loadModels(a => bar(.3 + a * .12, 'Carrying in the furniture')); await loadPeople(a => bar(.42 + a * .06, 'Colleagues are arriving'));
-  bar(.5, 'Raising the roofs'); await rest(); buildRoofs(); buildSpecialRoofs(); buildWalls(); buildFloors(); buildStairs(); bar(.62, 'Planting the garden'); await rest(); buildGarden(); buildTerrain(); bar(.72, 'Setting up the desks'); await rest(); furnish(); buildLift(); flushBuckets(); flushInstances(); buildFleet(); buildDoors(); buildDucks(); placePeople(); buildRain(); await loadLight();
+  await loadTextures(a => bar(a * .3, 'Laying slate, brick and oak')); makeMaterials(); makeKinds(); makeArt(); makePlantKinds(); await loadCars(); roadData(); await loadModels(a => bar(.3 + a * .12, 'Carrying in the furniture')); await loadPeople(a => bar(.42 + a * .06, 'Colleagues are arriving'));
+  bar(.5, 'Raising the roofs'); await rest(); buildRoofs(); buildSpecialRoofs(); buildWalls(); buildFloors(); buildStairs(); bar(.62, 'Planting the garden'); await rest(); buildGarden(); buildTerrain(); bar(.72, 'Setting up the desks'); await rest(); furnish(); buildLift(); flushBuckets(); flushInstances(); contactShadows(); buildFleet(); buildTraffic(); buildDoors(); buildDucks(); placePeople(); buildRain(); dressMaterials(); await loadLight(); loadVis();
   skyBall = new THREE.Mesh(new THREE.SphereGeometry(700, 48, 32), new THREE.MeshBasicMaterial({ side: 2, fog: false, depthWrite: false })); skyBall.scale.x = -1; skyBall.renderOrder = -10; skyBall.frustumCulled = false; skyBall.userData.noAO = 1; scene.add(skyBall);
   let k = 0; for (const n of Object.keys(TOD)) { await buildEnv(n); bar(.8 + .05 * ++k, 'Hanging the sky'); await rest(); }
   sun = new THREE.DirectionalLight('#fff', 4); sun.castShadow = true; sun.shadow.mapSize.setScalar(TOUCH ? 2048 : 4096); sun.shadow.camera.near = 20; sun.shadow.camera.far = 260; sun.shadow.bias = -.00025; sun.shadow.normalBias = .035; sun.shadow.radius = 2.2; scene.add(sun, sun.target);
@@ -193,7 +193,7 @@ async function boot() {
   { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#e6452f'; g.beginPath(); g.arc(64, 48, 34, .5, Math.PI - .5, true); g.lineTo(64, 118); g.closePath(); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 48, 14, 0, 7); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; pin = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, depthWrite: false, fog: false, opacity: .92 })); pin.center.set(.5, .08); pin.renderOrder = 50; pin.userData.noAO = 1; scene.add(pin); }
   const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); composer = new THREE.EffectComposer(renderer, rt); composer.addPass(new THREE.RenderPass(scene, cam)); gtao = new THREE.GTAOPass(scene, cam, 4, 4); gtao.updateGtaoMaterial({ radius: .55, distanceExponent: 1.4, thickness: 1, scale: 1.15, samples: 12, screenSpaceRadius: false }); gtao.blendIntensity = .95; composer.addPass(gtao);
   const ov = gtao.overrideVisibility; gtao.overrideVisibility = function () { ov.call(this); scene.traverse(o => { if (o.isSprite || o.userData.noAO || (o.isMesh && (o.material.transparent || o.material.alphaTest > 0 || o.material.name === 'blade'))) { if (!this._visibilityCache.has(o)) this._visibilityCache.set(o, o.visible); o.visible = false; } }); };
-  bloom = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), .12, .5, 1.6); composer.addPass(bloom); composer.addPass(new THREE.OutputPass());
+  bloom = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), .12, .5, 1.6); composer.addPass(bloom); composer.addPass(new THREE.OutputPass()); probeInit(); fastAO();
   bind(); size(); marks(); hud(); setTime('day'); spawn(); statics.traverse(o => { o.matrixAutoUpdate = false; }); statics.updateMatrixWorld(true); bar(.97, 'Opening the gate'); await rest(); G.mode = 'title'; tick(.016, 0); composer.render(.016); bar(1, ''); setMode('title'); scene.matrixWorldAutoUpdate = false; $('play').disabled = false; window.READY = true; requestAnimationFrame(loop);
 }
 boot();
