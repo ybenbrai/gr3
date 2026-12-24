@@ -18,6 +18,7 @@ function loadTex(uri, srgb) {
 }
 async function loadTextures(progress) {
   const ks = Object.keys(TEX); let n = 0;
+  for (const k in LEAVES) imgCache['leaf_' + k] = await loadTex(LEAVES[k], true);
   await Promise.all(ks.map(async k => {
     const e = TEX[k]; imgCache[k] = { d: await loadTex(e.d, true), n: await loadTex(e.n), r: await loadTex(e.r) }; progress(++n / ks.length);
   }));
