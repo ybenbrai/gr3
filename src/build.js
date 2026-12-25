@@ -9,13 +9,14 @@ const rr = (a, b) => a + (b - a) * rnd();
 /* ---------- textures & materials ---------- */
 const imgCache = {};
 /* phones and tablets: smaller textures (a quarter of the memory), smaller shadows, thumb controls */
-const TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches; document.body.classList.toggle('touch', TOUCH);
+const TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches || navigator.maxTouchPoints > 1 && (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || /Mac/.test(navigator.platform)); /* some Samsungs claim a mouse, iPads claim to be a Mac */ document.body.classList.toggle('touch', TOUCH);
 function shrink(im, max) { const w = im.width, h = im.height, k = max / Math.max(w, h); if (!TOUCH || k >= 1) return im; const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); im.close?.(); return c; }
+const letGo = t => { t.onUpdate = () => { const im = t.image, go = () => { if (!window.READY) return setTimeout(go, 500); im.width = im.height = 0; t.onUpdate = null; }; if (im instanceof HTMLCanvasElement) go(); }; }; // the graphics chip has it now, a phone cannot afford a second copy
 function loadTex(uri, srgb) {
   return new Promise((ok, no) => {
     const im = new Image(); im.onload = () => {
       const t = new THREE.Texture(shrink(im, im.width > 3000 ? 2048 : 512)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
-      if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; ok(t);
+      if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; if (TOUCH) letGo(t); ok(t);
     }; im.onerror = no; im.src = uri;
   });
 }

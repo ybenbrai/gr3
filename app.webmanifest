@@ -1,0 +1,16 @@
+{
+  "name": "Farm 3 walkthrough",
+  "short_name": "Farm 3",
+  "start_url": "./",
+  "display": "fullscreen",
+  "background_color": "#b9cbdc",
+  "theme_color": "#714b67",
+  "icons": [
+    {
+      "src": "assets/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

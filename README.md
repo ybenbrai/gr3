@@ -35,3 +35,6 @@ The `name` in `wrangler.jsonc` must be the name of your Worker. Nothing is store
 - Materials, skies, leaves and some furniture: Poly Haven (CC0). Font: Caveat (OFL). Engine: three.js (MIT)
 
 Indoor light in `assets/light.js` was calculated from the building in `src/plan.js`. If you move walls or windows, the light there will not follow until it is recalculated. The same goes for `assets/vis.js`, which lists the rooms visible from each spot.
+
+## On a phone
+Open the link and tap "Enter the farm". On iPhone, Share > Add to Home Screen gives you full screen.
