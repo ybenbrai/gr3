@@ -1,0 +1,23 @@
+/* Poly Haven models -> assets/more.js: first tools/polyhaven.py, then node tools/models.mjs from the repo folder (npm i @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer sharp). PICK: name in the game: [model, triangles, texture size, nodes to keep (regexp), options] */
+import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions'; import { dedup, prune, weld, simplify, textureCompress, join, flatten, transformMesh, getBounds } from '@gltf-transform/functions'; import { MeshoptSimplifier } from 'meshoptimizer'; import sharp from 'sharp'; import fs from 'fs';
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS); await MeshoptSimplifier.ready;
+const PICK = {
+  fern: ['fern_02', 3200, 512, /_b$/, { e: .004 }], anthur: ['anthurium_botany_01', 4200, 512, /01_a$/, { e: .004 }], calath: ['calathea_orbifolia_01', 3400, 512, /01_a$/, { e: .004 }], pachira: ['pachira_aquatica_01', 7000, 512, /_d$/], pothos: ['potted_plant_01', 7000, 512, /^(?!.*pebbles)/],
+  vase: ['ceramic_vase_01', 1600, 256, /./, { e: .004 }],
+  armb: ['modern_arm_chair_01', 3500, 512, /./], loungec: ['mid_century_lounge_chair', 4200, 512, /./], ctableb: ['modern_coffee_table_01', 1800, 512, /./], ctabler: ['coffee_table_round_01', 2400, 512, /./],
+  shelfa: ['steel_frame_shelves_01', 1400, 512, /./, { h: 1.95 }], cabinet: ['modern_wooden_cabinet', 4200, 512, /./, { e: .08 }], drawers: ['drawer_cabinet', 4000, 512, /./],
+  desklamp: ['desk_lamp_arm_01', 6000, 256, /./, { e: .003 }], globe: ['modern_ceiling_lamp_01', 2000, 256, /./], walllamp: ['industrial_wall_lamp', 1800, 256, /./],
+  gardenset: ['outdoor_table_chair_set_01', 5000, 512, /./], picnicb: ['wooden_picnic_table', 2600, 512, /./], planterb: ['planter_box_01', 1600, 512, /./],
+  carton: ['cardboard_box_01', 700, 512, /./], pens: ['stationery_supplies', 1200, 256, /pencilcup|pen_red|pen_blue|pencil_used/], binder: ['binder_notebook', 900, 256, /closed/], binderopen: ['binder_notebook', 1100, 256, /notebook$/], pad: ['office_notepads', 200, 256, /yellow_pad|sticky_stack|note_stack/], pillows: ['throw_pillows_01', 1600, 512, /./],
+  crate: ['wooden_crate_01', 1500, 512, /./], barrel: ['wine_barrel_01', 4500, 512, /./, { e: .004 }], manhole: ['water_manhole_cover', 900, 512, /./], bowl: ['wooden_bowl_01', 900, 256, /./], apple: ['food_apple_01', 420, 128, /./], croissant: ['croissant', 500, 128, /./],
+};
+const out = {}, only = process.argv.slice(2); let tot = 0;
+for (const [k, [a, tris, px, keep, o = {}]] of Object.entries(PICK)) { if (only.length && !only.includes(k)) continue;
+  const d = await io.read(`work/ph/src/${a}/${a}.gltf`), sc = d.getRoot().listScenes()[0]; for (const n of d.getRoot().listNodes()) if (n.getMesh() && !keep.test(n.getName())) n.dispose();
+  const b0 = getBounds(sc), cx = (b0.min[0] + b0.max[0]) / 2, cz = (b0.min[2] + b0.max[2]) / 2; const top = d.createNode('root'); const s = o.h ? o.h / (b0.max[1] - b0.min[1]) : 1; for (const n of sc.listChildren()) { sc.removeChild(n); top.addChild(n); } sc.addChild(top);
+  const wall = /wall|dartboard|camera|aircon|hose/.test(a), hang = /hanging|ceiling/.test(a); top.setScale([s, s, s]); if (!wall && !hang) top.setTranslation([-cx * s, -b0.min[1] * s, -cz * s]); else if (wall) top.setTranslation([-cx * s, 0, 0]); else top.setTranslation([0, -b0.max[1] * s, 0]);
+  let n = 0; for (const m of d.getRoot().listMeshes()) for (const p of m.listPrimitives()) { n += p.getIndices().getCount() / 3; for (const t of ['TANGENT', 'TEXCOORD_1', 'COLOR_0']) p.setAttribute(t, null); }
+  await d.transform(prune(), dedup(), weld(), simplify({ simplifier: MeshoptSimplifier, ratio: Math.min(1, tris / n), error: o.e ?? .02, lockBorder: false }), flatten(), join(), prune(), textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [px, px], quality: 78 }));
+  let m = 0; for (const q of d.getRoot().listMeshes()) for (const p of q.listPrimitives()) m += p.getIndices().getCount() / 3; const buf = Buffer.from(await io.writeBinary(d)); fs.mkdirSync('work/ph/glb', { recursive: true }); fs.writeFileSync(`work/ph/glb/${k}.glb`, buf); out[k] = buf.toString('base64'); tot += out[k].length;
+  const b = getBounds(sc); console.log(k.padEnd(10), Math.round(n), '->', m, Math.round(buf.length / 1024) + 'KB', b.min.map(v => v.toFixed(2)).join(), '|', b.max.map(v => v.toFixed(2)).join(), d.getRoot().listMaterials().map(m => m.getName() + ':' + m.getAlphaMode()).join(' ')); }
+if (!only.length) { fs.writeFileSync('assets/more.js', 'window.MODELS2=' + JSON.stringify(out) + ';\n'); console.log('total', (tot / 1e6).toFixed(1), 'MB'); }

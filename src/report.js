@@ -19,7 +19,7 @@ function reportDraw() {
 }
 function reportHit(u, v) { // what is under the mark
   const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(u * 2 - 1, 1 - v * 2), REPORT.cam); const L = []; scene.traverseVisible(o => { if (o.isMesh) L.push(o); }); let h; try { h = rc.intersectObjects(L, false)[0]; } catch { } if (!h) return { at: [u, v], hit: 'sky' };
-  const m = [].concat(h.object.material)[h.face?.materialIndex || 0] || {}; return { at: [u, v].map(a => +a.toFixed(4)), hit: m.name || h.object.name || h.object.type, object: h.object.name || undefined, instance: h.instanceId, distance: +h.distance.toFixed(2), pos: h.point.toArray().map(a => +a.toFixed(2)), plan: [h.point.x / S + OX, h.point.z / S + OY].map(a => +a.toFixed(1)) };
+  const m = [].concat(h.object.material)[h.face?.materialIndex || 0] || {}, part = h.object.geometry.userData.names?.findLast(q => q[0] <= h.faceIndex)?.[1]; return { at: [u, v].map(a => +a.toFixed(4)), hit: part || m.name || h.object.name || h.object.type, object: h.object.name || undefined, instance: h.instanceId, distance: +h.distance.toFixed(2), pos: h.point.toArray().map(a => +a.toFixed(2)), plan: [h.point.x / S + OX, h.point.z / S + OY].map(a => +a.toFixed(1)) };
 }
 async function reportSave() {
   const R = REPORT, pic = $('rpic'), text = $('rtext').value.trim(), i = R.info, f = Math.max(16, Math.round(pic.width / 80)), c = document.createElement('canvas'), g = c.getContext('2d'), font = `500 ${f}px system-ui,sans-serif`, lines = []; g.font = font;

@@ -34,11 +34,14 @@ const nameTag = (n, bg) => { const s = sign(n, bg); s.position.y = 2.02; return 
 function tagSize(s, p, big = 1) { const d = Math.hypot(p.x - cam.position.x, p.z - cam.position.z), h = .17 * big * Math.max(1, d / 7); s.scale.set(h * s.userData.ar, h, 1); }
 
 /* ---------- a figure moved from outside: Fabien and the other players ---------- */
-function puppet(p, dt, x, y, z, ry, sp) {
-  if (!p.parts) { const M = PEEPS[p.kind].mats; p.parts = []; p.g.traverse(m => { if (m.isMesh) for (const q of ['body', 'head', 'opacity']) if (m.material === M[q + 'x'] || m.material === M[q + 'i']) p.parts.push([m, M[q + 'i'], M[q + 'x']]); }); const c = PEEPS.clips[PEEPS[p.kind].sex + '_run']; p.acts.run = p.mx.clipAction(c); p.acts.run.play(); p.acts.run.setEffectiveWeight(0); p.w = [1, 0, 0]; p.inside = null; }
-  Object.assign(p, { x, y, z, ry }); p.g.position.set(x, y, z); p.g.rotation.y = ry; const inn = inPoly(OUTM, x, z) && !inPoly(PM(COURT), x, z) || !!p.loose && farmIn(x, z); if (inn !== p.inside) { p.inside = inn; for (const [m, a, b] of p.parts) m.material = inn ? a : b; }
-  const c = cam.position, dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), vis = !p.hide && d < 130 && (d < 3 || -dx * Math.sin(G.yaw) - dz * Math.cos(G.yaw) > .3 * d || !!inCar() || !!G.dead); if (vis !== !!p.g.parent) vis ? scene.add(p.g) : scene.remove(p.g); if (!vis) return;
+const striding = p => { const c = PEEPS.clips[PEEPS[p.kind].sex + '_run']; p.acts.run = p.mx.clipAction(c); p.acts.run.play(); p.acts.run.setEffectiveWeight(0); p.w = [1, 0, 0]; };
+function stride(p, dt, sp) { // stand, walk or run, as fast as the ground goes by
   sp = Math.abs(sp); const k = sp < .15 ? 0 : sp < 2.4 ? 1 : 2, C = PEEPS.clips, s = PEEPS[p.kind].sex, A = [p.acts.idle, p.acts.walk, p.acts.run]; p.w = p.w.map((w, i) => w + ((i === k ? 1 : 0) - w) * Math.min(1, dt * 8)); A.forEach((a, i) => a.setEffectiveWeight(p.w[i])); A[1].timeScale = Math.max(.6, sp / (C[s + '_walk'].speed || 1.35)); A[2].timeScale = Math.max(.6, sp / (C[s + '_run'].speed || 3.3)); p.mx.update(dt);
+}
+function puppet(p, dt, x, y, z, ry, sp) {
+  if (!p.parts) { const M = PEEPS[p.kind].mats; p.parts = []; p.g.traverse(m => { if (m.isMesh) for (const q of ['body', 'head', 'opacity']) if (m.material === M[q + 'x'] || m.material === M[q + 'i']) p.parts.push([m, M[q + 'i'], M[q + 'x']]); }); striding(p); p.inside = null; }
+  Object.assign(p, { x, y, z, ry }); p.g.position.set(x, y, z); p.g.rotation.y = ry; const inn = inPoly(OUTM, x, z) && !inPoly(PM(COURT), x, z) || !!p.loose && farmIn(x, z); if (inn !== p.inside) { p.inside = inn; for (const [m, a, b] of p.parts) m.material = inn ? a : b; }
+  const c = cam.position, dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), vis = !p.hide && d < 130 && (d < 3 || -dx * Math.sin(G.yaw) - dz * Math.cos(G.yaw) > .3 * d || !!inCar() || !!G.dead); if (vis !== !!p.g.parent) vis ? scene.add(p.g) : scene.remove(p.g); if (vis) stride(p, dt, sp);
 }
 
 /* ---------- Fabien ---------- */

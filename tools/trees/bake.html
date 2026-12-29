@@ -1,0 +1,25 @@
+<!DOCTYPE html><body><script src="/lib/three.js"></script><script>
+const R = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); R.setClearColor(0, 0); document.body.append(R.domElement); R.outputColorSpace = THREE.SRGBColorSpace;
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+/* read a model; split it in leaves (one centre per connected piece) and wood */
+async function load(name, isLeaf) {
+  const g = await new THREE.GLTFLoader().loadAsync(`/work/ph/src/${name}/${name}.gltf`); g.scene.updateMatrixWorld(true); const out = { leaf: [], wood: [] };
+  g.scene.traverse(m => { if (!m.isMesh) return; const q = m.geometry.clone().applyMatrix4(m.matrixWorld); const e = { geo: q, map: m.material.map, name: m.material.name }; (isLeaf(m.material.name) ? out.leaf : out.wood).push(e); });
+  for (const e of [...out.leaf, ...out.wood]) { const n = e.geo.attributes.position.count, P = e.geo.attributes.position.array, I = e.geo.index.array, up = new Int32Array(n).map((_, i) => i), f = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+    const key = new Map(); for (let i = 0; i < n; i++) { const k = Math.round(P[i * 3] * 5e4) * 73856093 ^ Math.round(P[i * 3 + 1] * 5e4) * 19349663 ^ Math.round(P[i * 3 + 2] * 5e4) * 83492791, o = key.get(k); if (o === undefined) key.set(k, i); else if (Math.abs(P[o * 3] - P[i * 3]) < 1e-4 && Math.abs(P[o * 3 + 1] - P[i * 3 + 1]) < 1e-4) up[f(i)] = f(o); }
+    for (let i = 0; i < I.length; i += 3) { const a = f(I[i]); up[f(I[i + 1])] = a; up[f(I[i + 2])] = f(a); }
+    const id = new Map(), comp = new Int32Array(I.length / 3), c = []; for (let i = 0; i < I.length; i += 3) { const r = f(I[i]); let k = id.get(r); if (k === undefined) { id.set(r, k = c.length); c.push([0, 0, 0, 0]); } comp[i / 3] = k; const q = c[k]; for (let j = 0; j < 3; j++) { q[0] += P[I[i + j] * 3]; q[1] += P[I[i + j] * 3 + 1]; q[2] += P[I[i + j] * 3 + 2]; q[3]++; } }
+    for (const q of c) { q[0] /= q[3]; q[1] /= q[3]; q[2] /= q[3]; } e.comp = comp; e.c = c; }
+  return out;
+}
+/* a picture of the pieces for which keep(centre) is true, seen along dir; darker where leaves lie deep */
+const MATS = new Map();
+function mat(map, lo, hi) { let m = MATS.get(map); if (!m) { m = new THREE.ShaderMaterial({ side: 2, uniforms: { t: { value: map }, z0: { value: 0 }, z1: { value: 1 }, C: { value: new THREE.Vector3() }, r: { value: 9 }, sat: { value: 1 } }, vertexShader: 'varying vec2 vU; varying vec3 vN, vW; varying float vZ; void main() { vU = uv; vN = normalMatrix * normal; vW = (modelMatrix * vec4(position, 1.)).xyz; vec4 p = modelViewMatrix * vec4(position, 1.); vZ = -p.z; gl_Position = projectionMatrix * p; }',
+  fragmentShader: 'uniform sampler2D t; uniform float z0, z1, r, sat; uniform vec3 C; varying vec2 vU; varying vec3 vN, vW; varying float vZ; void main() { if (distance(vW, C) > r) discard; vec3 c = texture2D(t, vU).rgb; if (sat > .5 && max(c.r, c.g) < .13) discard; vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; float l = .62 + .5 * max(0., dot(n, normalize(vec3(.35, .75, .55)))); float d = clamp((vZ - z0) / (z1 - z0), 0., 1.); c *= l * mix(1.08, .38, d * d * (3. - 2. * d)); gl_FragColor = vec4(c, 1.); }' }); m.uniforms.t.value.colorSpace = ''; MATS.set(map, m); } return m; }
+function twig(M, C, r, dir, px, up = [0, 1, 0], thick = 1) {
+  const s = new THREE.Scene(), d = new THREE.Vector3(...dir).normalize(), cam = new THREE.OrthographicCamera(-r, r, r, -r, 0, 20 * r), o = new THREE.Vector3(...C); let n = 0;
+  for (const [L, leaf] of [[M.leaf, 1], [M.wood.filter(e => /branch/.test(e.name)), 0]]) for (const e of L) { const I = e.geo.index.array, ix = []; for (let t = 0; t < e.comp.length; t++) { const q = e.c[e.comp[t]]; const h = Math.hypot(q[0] - C[0], q[1] - C[1], q[2] - C[2]); if (leaf ? h > r * .92 || Math.abs((q[0] - C[0]) * d.x + (q[1] - C[1]) * d.y + (q[2] - C[2]) * d.z) > r * thick : 0) continue; ix.push(I[t * 3], I[t * 3 + 1], I[t * 3 + 2]); } if (leaf) n += ix.length / 3; const g = e.geo.clone(); g.setIndex(ix); const m = mat(e.map); m.uniforms.z0.value = 10 * r - r * thick * .8; m.uniforms.z1.value = 10 * r + r * thick; m.uniforms.C.value = o; m.uniforms.sat.value = leaf; m.uniforms.r.value = leaf ? r * 1.2 : r * .72; const me = new THREE.Mesh(g, m); me.frustumCulled = false; s.add(me); }
+  cam.position.copy(o).addScaledVector(d, 10 * r); cam.up.set(...up); cam.lookAt(o); R.setSize(px, px); R.setPixelRatio(1); R.render(s, cam); s.traverse(m => m.geometry?.dispose()); return { url: R.domElement.toDataURL('image/png'), n };
+}
+window.OK = 1;
+</script>

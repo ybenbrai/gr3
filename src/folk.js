@@ -1,7 +1,7 @@
 /* People with a name and a story, and the old grey Series 1. */
 const FOLK = [];
 const SPECIAL = /clips|Chef|Fabien|Youssef|Wajih|Hamza|Duckman|Mark|Swimmer/;
-const SPOT = { youssef: [313, 613, 1.2, -90], wajih: [812, 662, 0, -135], hamza: [805, 680, 0, 170], mao: [550, 350, 0, -118], cook: [262, 740, 1.2, 180], rust: [352, 128, 14] }; // plan x, y, floor height, direction in degrees
+const SPOT = { youssef: [313, 613, 1.2, -90], wajih: [812, 662, 0, -135], hamza: [805, 680, 0, 170], mao: [550, 350, 0, -118], cook: [163.5, 738.5, 1.2, 180], rust: [352, 128, 14] }; // plan x, y, floor height, direction in degrees
 
 /* ---------- the old car: faded grey, rust from the sills up, and its own number plate ---------- */
 function rustCar() {
@@ -179,13 +179,13 @@ function ownVapour(dt) { if (roleOf(NET.name)?.smoke !== 'vape' || G.mode !== 'p
 function folk(dt) {
   roles(); ownVapour(dt);
   puffs(dt); tagSize(MARK.tag, MARK); const c = cam.position; for (const p of FOLK) {
-    const d = Math.hypot(p.x - c.x, p.z - c.z), vis = d < 55 && (d < 4 || -(p.x - c.x) * Math.sin(G.yaw) - (p.z - c.z) * Math.cos(G.yaw) > .3 * d || !!inCar()) && !(p.indoor && (d > 25 || VS.seen && p.roomId >= 0 && !VS.seen[p.roomId])); if (vis !== !!p.g.parent) vis ? scene.add(p.g) : scene.remove(p.g); if (p.stick) p.stick.visible = vis && !(p === WJ.p && (WJ.t || WJ.down)); if (p.cup) { p.cup.visible = vis; p.tag.visible = !WJ.t; }
+    const d = Math.hypot(p.x - c.x, p.z - c.z), vis = d < 55 && (d < 4 || -(p.x - c.x) * Math.sin(G.yaw) - (p.z - c.z) * Math.cos(G.yaw) > .3 * d || !!inCar()) && !(p.indoor && (d > 25 || VS.seen && p.roomId >= 0 && !VS.seen[p.roomId])); p.fade = Math.min(1, ((p.indoor ? 25 : 55) - d) / 5); if (vis !== !!p.g.parent) vis ? scene.add(p.g) : scene.remove(p.g); if (p.stick) p.stick.visible = vis && !(p === WJ.p && (WJ.t || WJ.down)); if (p.cup) { p.cup.visible = vis; p.tag.visible = !WJ.t; }
     if (p.greet) { const near = Math.hypot(p.x - G.x, p.z - G.z) < 2.6 && Math.abs(p.y - G.y) < 1 && G.mode === 'play' && !G.dead; if (near && !p.met) { p.met = 1; toast('In the kitchen', p.lines[0]); speak(p.lines[0], 1, 'fr'); } if (Math.hypot(p.x - G.x, p.z - G.z) > 6) p.met = 0; if (near) { const a = Math.atan2(G.x - p.x, G.z - p.z); p.ry += Math.atan2(Math.sin(a - p.ry), Math.cos(a - p.ry)) * Math.min(1, dt * 4); p.g.rotation.y = p.ry; } }
     if (p.swim) { // laps: up one side of the pool, down the other
       p.u = (p.u + dt * .62) % 17.2; const R = 1.5, L = 7.1, t = p.u, q = t < L ? [R, -t, 0] : t < L + 1.5 ? [R * Math.cos((t - L) / 1.5 * Math.PI), -L - Math.sin((t - L) / 1.5 * Math.PI) * .9, 1] : t < 2 * L + 1.5 ? [-R, -L + (t - L - 1.5), 0] : [-R * Math.cos((t - 2 * L - 1.5) / 1.5 * Math.PI), Math.sin((t - 2 * L - 1.5) / 1.5 * Math.PI) * .9, 1], [ox, oz] = P(621, 424), x = ox + q[0], z = oz + q[1], a = Math.atan2(x - p.x, z - p.z); if (Math.hypot(x - p.x, z - p.z) > .001) p.ry += Math.atan2(Math.sin(a - p.ry), Math.cos(a - p.ry)) * Math.min(1, dt * 3); p.x = x; p.z = z; p.y = -.2; }
     if (!vis) continue; if (!(p === WJ.p && WJ.t)) p.mx.update(dt); p.time = (p.time || 0) + dt; if (p.name && p.tag) tagSize(p.tag, p);
     if (p.swim) { const f = [Math.sin(p.ry), Math.cos(p.ry)]; p.g.position.set(p.x - f[0] * .95, waterY() - .1 + Math.sin(p.time * 2) * .025, p.z - f[1] * .95); p.g.rotation.set(1.42, p.ry, Math.sin(p.time * 2.4) * .16); const B = bones(p); for (const [s, o] of [['L', 0], ['R', Math.PI]]) { if (B[s + '_Thigh']) B[s + '_Thigh'].rotation.z += Math.sin(p.time * 7 + o) * .22; } p.g.updateMatrixWorld(true);
-      for (const [s, o] of [['L', 0], ['R', Math.PI]]) { const t = p.time * 2.4 + o, S = B[s + '_UpperArm'].getWorldPosition(new THREE.Vector3()); reach(p, s, S.add(V3(f[0] * Math.cos(t) * .5, Math.sin(t) * .34 + .02, f[1] * Math.cos(t) * .5))); } if (Math.random() < dt * 5) puff(p.x + f[0] * .9 + (Math.random() - .5) * .6, waterY() + .03, p.z + f[1] * .9, 0, 0, .16, .5); continue; }
+      for (const [s, o] of [['L', 0], ['R', Math.PI]]) { const t = -p.time * 2.4 - o, /* front crawl: forward above the water, back under it */ S = B[s + '_UpperArm'].getWorldPosition(new THREE.Vector3()); reach(p, s, S.add(V3(f[0] * Math.cos(t) * .5, Math.sin(t) * .34 + .02, f[1] * Math.cos(t) * .5))); } if (Math.random() < dt * 5) puff(p.x + f[0] * .9 + (Math.random() - .5) * .6, waterY() + .03, p.z + f[1] * .9, 0, 0, .16, .5); continue; }
     if (p.phone) { onPhone(p, dt); continue; }
     if (p === WJ.p) { if (WJ.t) wajihHand(); else if (!WJ.down) smoking(p, dt); holdCup(p, dt); continue; }
     if (p.smoke) smoking(p, dt);

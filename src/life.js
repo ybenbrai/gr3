@@ -1,11 +1,15 @@
 /* Baked indoor light, colleagues, weather and recorded sound. */
 
 /* ---------- baked light: a 3D grid of [sky, midday sun, evening sun, lamps] ---------- */
-const GI = { giVol: { value: null }, giN: { value: .62 }, giO: { value: new THREE.Vector3() }, giS: { value: new THREE.Vector3() }, giMax: { value: new THREE.Vector4() }, giW: { value: new THREE.Vector4(9, 4, 0, 1.9) } };
-const GIW = { day: [9, 4, 0, 1.75], dusk: [3, 0, 5, 2.1], night: [.12, 0, 0, 2.3] };
+const GI = { giVol: { value: null }, giN: { value: .62 }, giO: { value: new THREE.Vector3() }, giS: { value: new THREE.Vector3() }, giT: { value: new THREE.Vector3(1, 1, 1) }, giMax: { value: new THREE.Vector4() }, giW: { value: new THREE.Vector4(9, 4, 0, 1.9) } };
+const GIW = { day: [9, 4, 0, 1.75], dusk: [3.6, 0, 2.6, 2.2], night: [.12, 0, 0, 2.9] };
 async function loadLight() {
   const L = LIGHT, bin = Uint8Array.from(atob(L.d), c => c.charCodeAt(0)), d = new Uint8Array(await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
   if (L.dl) for (let i = 4; i < d.length; i++) d[i] += d[i - 4];
+  { // the coffee corner by the stairs of wing B was a closed cupboard when the light was calculated: it gets the light of the hall next to it
+    const [a, b] = L.n, id = (v, i) => Math.round((v - L.o[i]) / L.c), [x0, z0] = P(912, 597), [x1, z1] = P(930, 625), from = id(P(906, 0)[0], 0); for (let k = id(z0, 2); k <= id(z1, 2); k++) for (let j = id(-.2, 1); j <= id(3.1, 1); j++) for (let i = id(x0, 0); i <= id(x1, 0); i++) for (let c = 0; c < 4; c++) d[((k * b + j) * a + i) * 4 + c] = d[((k * b + j) * a + from) * 4 + c]; }
+  { // the end of the barn's east wall stood in this corner of the toilets: it gets the light of the room beside it
+    const [a, b] = L.n, id = (v, i) => Math.round((v - L.o[i]) / L.c), [x0, z0] = P(925.5, 623), [x1, z1] = P(933.5, 635), from = id(P(922, 0)[0], 0); for (let k = id(z0, 2); k <= id(z1, 2); k++) for (let j = id(-.2, 1); j <= id(5.8, 1); j++) for (let i = id(x0, 0); i <= id(x1, 0); i++) for (let c = 0; c < 4; c++) d[((k * b + j) * a + i) * 4 + c] = d[((k * b + j) * a + from) * 4 + c]; }
   lampsOn(d, L); const t = new THREE.Data3DTexture(d, ...L.n); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
   GI.giVol.value = t; GI.giO.value.set(...L.o).addScalar(-L.c / 2); GI.giS.value.set(...L.n).multiplyScalar(L.c); GI.giMax.value.set(...L.max); GI.giN.value = L.c * 1.25;
   for (const m of new Set(Object.values(MAT))) if (m.isMeshStandardMaterial && m.userData.space === 'i' && m.name !== 'iglass') lightMat(m);
@@ -23,10 +27,10 @@ function lightMat(m) {
   const old = m.onBeforeCompile; m.onBeforeCompile = function (q, r) {
     old?.call(this, q, r); Object.assign(q.uniforms, GI, RF);
     q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGiP;').replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 gq = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n gq = instanceMatrix * gq;\n#endif\n vGiP = (modelMatrix * gq).xyz; }');
-    q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\n' + RF_PARS + ' uniform float giN; uniform sampler3D giVol; uniform vec3 giO, giS; uniform vec4 giMax, giW;')
+    q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\n' + RF_PARS + ' uniform float giN; uniform sampler3D giVol; uniform vec3 giO, giS; uniform vec4 giMax, giW; uniform vec3 giT;')
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
       { vec3 gn = inverseTransformDirection(geometryNormal, viewMatrix); vec4 gv = texture(giVol, (vGiP + gn * mix(giN, .68, step(.12, abs(gn.y)) * step(abs(gn.y), .96)) - giO) / giS); vec3 gq2 = (vGiP - giO) / giS; if (gq2.x < 0. || gq2.z < 0. || gq2.x > 1. || gq2.z > 1.) gv = vec4(.2, .13, 0., .74); /* Farm 1 and 2 were never baked: the light of an ordinary room */ gv *= gv * giMax; float g = dot(gv, giW); g = max(.06, 1.3 * g / (1. + .3 * g));
-        iblIrradiance *= g; radiance *= mix(g, 1., .15);
+        iblIrradiance *= g * giT; radiance *= mix(g, 1., .15) * giT;
         if (rOn > 0. && material.roughness < .85) { float k = rOn * inBox(vGiP, rLo, rHi, .12); if (k > 0.) { vec3 rr = wDir(reflect(-geometryViewDir, geometryNormal)); radiance = mix(radiance, boxCube(rT, vGiP, rr, rLo, rHi, rC, rLod(material.roughness)), k * smoothstep(.85, .6, material.roughness)); } } }`);
   }; m.customProgramCacheKey = () => 'gi'; // one shared program m.needsUpdate = true;
 }
@@ -51,15 +55,15 @@ async function loadPeople(progress) {
   PEEPS.clips = clips;
 }
 function person(kind, act, x, y, z, ry, out, extra = {}) {
-  const src = PEEPS[kind], o = THREE.SkeletonUtils.clone(src.scene); o.traverse(m => { m.matrixAutoUpdate = true; if (!m.isMesh) return; const q = /wear_/.test(m.material.name) ? m.material.name.slice(5) : /glasses/.test(m.material.name) ? 'glasses' : /opacity/.test(m.material.name) ? 'opacity' : /head/.test(m.material.name) ? 'head' : 'body'; m.material = src.mats[q + (out ? 'x' : 'i')]; m.frustumCulled = false; m.receiveShadow = true; });
+  const src = PEEPS[kind], o = THREE.SkeletonUtils.clone(src.scene); o.traverse(m => { m.matrixAutoUpdate = true; if (!m.isMesh) return; const q = /wear_/.test(m.material.name) ? m.material.name.slice(5) : /glasses/.test(m.material.name) ? 'glasses' : /opacity/.test(m.material.name) ? 'opacity' : /head/.test(m.material.name) ? 'head' : 'body'; m.material = src.mats[q + (out ? 'x' : 'i')]; if (q !== 'opacity') m.layers.enable(MOVE.layer); /* see movers() */ m.frustumCulled = false; m.receiveShadow = true; });
   if (act !== 'sit') y = Math.max(y, floorAt(x, z, y + .5)); const g = new THREE.Group(); g.add(o); g.position.set(x, y, z); g.rotation.y = ry;
   const blob = new THREE.Mesh(BLOB.g, BLOB.m); blob.position.y = .025; blob.renderOrder = 2; blob.userData.noAO = 1; blob.scale.setScalar(act === 'sit' ? 0 : 1); g.add(blob);
   const mx = new THREE.AnimationMixer(o), acts = {}; for (const a of new Set([act, act === 'walk' ? 'idle' : act])) { acts[a] = mx.clipAction(PEEPS.clips[src.sex + '_' + a]); if (a !== 'walk') acts[a].setLoop(THREE.LoopPingPong, Infinity); acts[a].play(); acts[a].setEffectiveWeight(a === act ? 1 : 0); } mx.setTime(rnd() * 12);
-  const p = { g, mx, acts, act, x, y, z, ry, acc: 1, outdoor: out, kind, chef: /Chef/.test(kind), ...extra }; CREW.push(p); return p;
+  const p = { g, mx, acts, act, x, y, z, ry, acc: 1, outdoor: out, kind, chef: /Chef/.test(kind), ...extra }; CREW.push(p); g.traverse(m => { if (m.isMesh) fadeOn(m, () => p.fade ?? 1); }); return p;
 }
 const BLOB = {};
 function placePeople() {
-  { const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d'), r = q.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(0,0,0,.55)'); r.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = r; q.fillRect(0, 0, 64, 64); BLOB.g = new THREE.PlaneGeometry(.95, .95).rotateX(-Math.PI / 2); BLOB.m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }); }
+  { const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d'), r = q.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(0,0,0,.85)'); r.addColorStop(.35, 'rgba(0,0,0,.5)'); r.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = r; q.fillRect(0, 0, 64, 64); BLOB.g = new THREE.PlaneGeometry(.95, .95).rotateX(-Math.PI / 2); BLOB.m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }); }
   const K = Object.keys(PEEPS).filter(k => !SPECIAL.test(k)); let n = 0; const next = () => K[n++ * 5 % K.length];
   // people at their desks: a spread of the task chairs, always one at reception and two in the stand-up room
   const seats = [...INST.values()].filter(v => /^chair[ABT]$/.test(v.name)).flatMap(v => v.a).map(c => ({ c, r: ROOMS.find(r => !r.out && Math.abs(r.y - c[1]) < .3 && inPoly(PM(r.q), c[0], c[2])) })).filter(s => s.r), by = new Map(); for (const s of seats) (by.get(s.r) || by.set(s.r, []).get(s.r)).push(s.c);
@@ -82,7 +86,8 @@ function crew(dt) {
       if (p.pause > 0) p.pause -= dt; else if (stop) { const n = p.i - p.d; p.pause = 1.2; if (n >= 0 && n < p.way.length) { p.d *= -1; p.i = n; } } else if (!near) { v = 1; if (d < .12 && p.loop) { p.i = (p.i + p.d + p.way.length) % p.way.length; if (Math.random() < .25) p.pause = 2 + Math.random() * 4; } else if (d < .12) { if (p.i + p.d < 0 || p.i + p.d >= p.way.length) { p.d *= -1; p.pause = 3 + Math.random() * 5; } p.i += p.d; } else { const mv = Math.min(d, p.sp * dt * (p.v || 0)); p.x += dx / d * mv; p.z += dz / d * mv; const a = Math.atan2(dx, dz); let e = a - p.ry; e = Math.atan2(Math.sin(e), Math.cos(e)); p.ry += e * Math.min(1, dt * 5); } }
       p.v = (p.v || 0) + (v - (p.v || 0)) * Math.min(1, dt * 7); p.acts.walk.setEffectiveWeight(p.v); p.acts.idle.setEffectiveWeight(1 - p.v); const fy = floorAt(p.x, p.z, p.y + .1); if (fy > -9) p.y += (fy - p.y) * Math.min(1, dt * 10); p.g.position.set(p.x, p.y, p.z); p.g.rotation.y = p.ry;
     }
-    const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz, (p.y + 1 - cy) * 2.5), vis = d < (p.outdoor ? 42 : 15) && (d < 3 || dx * fx + dz * fz > .42 * Math.hypot(dx, dz)) && (!p.outdoor || p.way || !G.rain);
+    const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz, (p.y + 1 - cy) * 2.5), lim = p.outdoor ? 42 : 17, vis = d < lim && (d < 3 || dx * fx + dz * fz > .42 * Math.hypot(dx, dz)) && (!p.outdoor || p.way || !G.rain);
+    p.fade = Math.min(1, (lim - d) / (lim * .16)); // they come out of the distance bit by bit
     // hidden people leave the scene, so their bones cost nothing
     if (vis !== !!p.g.parent) vis ? scene.add(p.g) : scene.remove(p.g); p.g.visible = vis && (p.roomId === undefined || p.roomId < 0 || !VS.seen || VS.seen[p.roomId]);
     if (!vis) { p.acc += dt; continue; } p.acc += dt; if (p.acc > (d > 16 ? .1 : d > 9 ? .045 : 0)) { p.mx.update(Math.min(p.acc, .2)); p.acc = 0; }
@@ -105,7 +110,7 @@ function buildRain() {
 }
 function setRain(on) {
   G.rain = on; if (!rainM) return; rainM.visible = on; rainM.material.uniforms.o.value = G.tod === 'night' ? .16 : .3; const t = TOD[G.tod], f = on ? 1 : 0;
-  sun.intensity = t.si * (on ? .12 : 1); skyBall.material.map = envs[on && G.tod === 'day' ? 'dusk' : G.tod].jpg; skyBall.material.color.setScalar(t.bg * (on ? .8 : 1)); if (on) skyBall.material.color.multiply(col('#c3d2cf')); scene.fog.density = t.fd * (on ? 3.2 : 1); if (on) scene.fog.color.set(G.tod === 'night' ? '#0a0d13' : G.tod === 'dusk' ? '#6d6a72' : '#8f9aa5'); else scene.fog.color.set(t.fog);
+  sun.intensity = t.si * (on ? .06 : 1); LOOK.lookS.value = on ? 1 : t.look[1]; skyBall.material.map = envs[on && G.tod !== 'night' ? 'rain' : G.tod].jpg; skyBall.material.color.setScalar(t.bg * (on ? .8 : 1)); if (on) skyBall.material.color.multiply(col('#c3d2cf')); scene.fog.density = t.fd * (on ? 3.2 : 1); if (on) scene.fog.color.set(G.tod === 'night' ? '#0a0d13' : G.tod === 'dusk' ? '#6d6a72' : '#8f9aa5'); else scene.fog.color.set(t.fog);
   for (const n of ['cobble', 'xstone', 'deck', 'slate', 'clay', 'gravel']) { const m = MAT[n]; if (!m) continue; m.userData.dry ??= [m.roughness, m.color.getHex()]; m.roughness = m.userData.dry[0] * (on ? .38 : 1); m.color.setHex(m.userData.dry[1]); if (on) m.color.multiplyScalar(.66); }
   for (const m of Object.values(MAT)) if (m.isMeshStandardMaterial && m.userData.space === 'x') { m.userData.envDry ??= {}; m.envMapIntensity = (m.userData.envBase ?? m.envMapIntensity) * (on ? .62 : 1); }
   GI.giW.value.set(...GIW[G.tod]); if (on) { GI.giW.value.x *= .45; GI.giW.value.y *= .1; GI.giW.value.z *= .1; }

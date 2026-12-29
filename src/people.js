@@ -84,6 +84,7 @@ function peopleStep(dt) {
   for (const q of YELL) { if (!q.p) continue; q.t -= dt; if (q.t <= 0 || q.p.down || !q.p.g.parent) { q.p = null; q.s.visible = false; continue; } q.s.visible = true; q.s.position.set(q.p.x, q.p.y + 2.05 + (1.5 - q.t) * .15, q.p.z); tagSize(q.s, q.p, 1.35); }
   for (const p of [...LOOSE]) {
     const dx = p.x - cam.position.x, dz = p.z - cam.position.z, d = Math.hypot(dx, dz); if (d > 90 && !(p.flee > 0) && !p.down) { if (p.g.parent) scene.remove(p.g); if (!p.walker) settle(p); continue; }
+    p.fade = Math.max(.05, Math.min(1, ((p.down ? 60 : 90) - d) / 9)); // crew() does not do this for them
     if (p.down) { const vis = d < 60 && (d < 4 || -dx * Math.sin(G.yaw) - dz * Math.cos(G.yaw) > .25 * d || !!car || !!G.dead); if (vis !== !!p.g.parent) vis ? scene.add(p.g) : scene.remove(p.g); lieDown(p, dt); continue; }
     let v = 0, sp = 0; if (car && Math.abs(car.v) > 3 && Math.hypot(car.x - p.x, car.z - p.z) < 9 && !(p.flee > 1.5)) { p.flee = 1.5; p.from = [car.x, car.z]; p.turn = 0; p.wait = 0; }
     if (p.flee > 0) {

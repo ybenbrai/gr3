@@ -1,0 +1,5 @@
+import http from 'http'; import fs from 'fs'; import path from 'path'; import { chromium } from 'playwright-core'; // run from the repo folder
+export async function open() { const srv = http.createServer((q, r) => { let u = decodeURIComponent(q.url.split('?')[0]); const f = path.join(process.cwd(), path.normalize(u)); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': f.endsWith('.html') ? 'text/html' : f.endsWith('.js') ? 'text/javascript' : 'application/octet-stream' }); r.end(d); }); }).listen(0);
+  const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist', '--enable-gpu', '--disable-vulkan-surface'] }); const p = await b.newPage(); p.on('pageerror', e => console.log('ERR', e.message)); p.on('console', m => /error/.test(m.type()) && console.log(m.text().slice(0, 300)));
+  await p.goto(`http://localhost:${srv.address().port}/tools/trees/bake.html`); await p.waitForFunction('window.OK'); return { p, close: async () => { await b.close(); srv.close(); } }; }
+export const save = (u, f) => fs.writeFileSync(f, Buffer.from(u.split(',')[1], 'base64'));
