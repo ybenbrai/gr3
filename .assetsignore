@@ -8,3 +8,5 @@ node_modules
 .assetsignore
 .claude
 tools
+Dockerfile
+.dockerignore
