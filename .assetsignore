@@ -9,3 +9,5 @@ node_modules
 .claude
 tools
 work
+Dockerfile
+.dockerignore
