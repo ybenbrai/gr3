@@ -25,13 +25,14 @@ function lampsOn(d, L) {
 }
 function lightMat(m) {
   const old = m.onBeforeCompile; m.onBeforeCompile = function (q, r) {
-    old?.call(this, q, r); Object.assign(q.uniforms, GI, RF);
+    old?.call(this, q, r); Object.assign(q.uniforms, GI, RF, SS); delete q.uniforms.has;
     q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGiP;').replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 gq = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n gq = instanceMatrix * gq;\n#endif\n vGiP = (modelMatrix * gq).xyz; }');
-    q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\n' + RF_PARS + ' uniform float giN; uniform sampler3D giVol; uniform vec3 giO, giS; uniform vec4 giMax, giW; uniform vec3 giT;')
+    q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\n' + RF_PARS + SS_PARS + ' uniform float giN; uniform sampler3D giVol; uniform vec3 giO, giS; uniform vec4 giMax, giW; uniform vec3 giT;')
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
       { vec3 gn = inverseTransformDirection(geometryNormal, viewMatrix); vec4 gv = texture(giVol, (vGiP + gn * mix(giN, .68, step(.12, abs(gn.y)) * step(abs(gn.y), .96)) - giO) / giS); vec3 gq2 = (vGiP - giO) / giS; if (gq2.x < 0. || gq2.z < 0. || gq2.x > 1. || gq2.z > 1.) gv = vec4(.2, .13, 0., .74); /* Farm 1 and 2 were never baked: the light of an ordinary room */ gv *= gv * giMax; float g = dot(gv, giW); g = max(.06, 1.3 * g / (1. + .3 * g));
         iblIrradiance *= g * giT; radiance *= mix(g, 1., .15) * giT;
-        if (rOn > 0. && material.roughness < .85) { float k = rOn * inBox(vGiP, rLo, rHi, .12); if (k > 0.) { vec3 rr = wDir(reflect(-geometryViewDir, geometryNormal)); radiance = mix(radiance, boxCube(rT, vGiP, rr, rLo, rHi, rC, rLod(material.roughness)), k * smoothstep(.85, .6, material.roughness)); } } }`);
+        if (rOn > 0. && material.roughness < .85) { float k = rOn * inBox(vGiP, rLo, rHi, .12); if (k > 0.) { vec3 rr = wDir(reflect(-geometryViewDir, geometryNormal)); radiance = mix(radiance, boxCube(rT, vGiP, rr, rLo, rHi, rC, rLod(material.roughness)), k * smoothstep(.85, .6, material.roughness)); } } }
+        ` + SS_MIX); relief(q);
   }; m.customProgramCacheKey = () => 'gi'; // one shared program m.needsUpdate = true;
 }
 

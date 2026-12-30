@@ -17,12 +17,15 @@ Open `index.html` in Chrome (tested). Other recent browsers with WebGL 2 should 
 - `src/farmplans.js`: the plans of Farm 1 and Farm 2 as numbers; `src/farms.js`: builds them and decides what is drawn from how far
 - `src/llnplans.js`: the plans of LLN 1 and LLN 2 in Louvain-la-Neuve, 4 km east of the farms in the game; `src/lln.js`: the land, roads, car parks and motorway round them
 - `src/life.js`: baked indoor light, people, rain, recorded sounds
+- `src/relief.js`: depth in stones, bricks and tiles, reflections of what is on the screen, water, lamp light at night
+- `src/music.js`: music for the time of day, the games and Fabien, with crossfades (tracks: `assets/*.mp3`, streamed when needed)
 - `src/mood.js`: dust in the evening sun, fireflies, birds, lightning
 - `tools/trees/`: makes `assets/leaves.js`: pictures of twigs, bed plants and lawn. `twigs.py` makes the twigs of the trees
 - `tools/models.mjs`: makes `assets/more.js`: furniture, plants and small objects from Poly Haven models (CC0)
 - `src/furniture.js`: desks, office chairs, kitchens, toilets, bikes, arcade cabinets, and the pictures and clocks on the walls of Farm 3
 - `tools/free.py` gets the free models of the office chair, toilet, tap, sofa, bin, mouse, bike, clock and pictures. `tools/models2.mjs` makes `assets/more2.js` from them
 - `tools/sky.py`: makes `assets/sky.js` from Poly Haven skies (CC0)
+- `tools/voices.py`: makes `assets/voices.js`: every spoken line, in English with a French accent
 - `src/play.js`: driving, talking, the Duck Attack arcade game
 - `src/arcade.js`: the games in the gaming rooms: Invoice Snake, Bug Breaker, table football, and which machine plays what
 - `src/garage.js`: the car yards of Farm 1 and 2: fences, chargers with cables, wrecks
@@ -55,7 +58,7 @@ Text chat works only online. Everybody who is online can read it, and the server
 
 Pause menu > Graphics. The game looks for the best sharpness that still gives 60 frames a second. "Auto" may also lower the level when that is not enough. The levels are in the table `QL` in `src/game.js`.
 
-The surface textures in `assets/tex.js` are KTX2 files. `tools/ktx2.py` makes them.
+The surface textures in `assets/tex.js`, `tex2.js` and `tex3.js` are KTX2 files: colour, normals, and one picture with shade, roughness and height. `tools/surfaces.py` makes them from the scans listed in `tools/surfaces.json`. There are three files because Cloudflare takes at most 25 MB each.
 
 ## Sources
 
@@ -65,6 +68,8 @@ The surface textures in `assets/tex.js` are KTX2 files. `tools/ktx2.py` makes th
 - Roof and ground heights, garden and parking layout: Service public de Wallonie, LiDAR 2021-2022 and orthophotos from 2021 to 2026
 - People and their movement: Microsoft Rocketbox avatars (MIT, © 2020 Microsoft). Some clothes, colours and hair were changed for this game
 - Recorded sounds: OpenGameArt contributors (CC0)
+- Music (`assets/*.mp3`): supplied for this game by a contributor who has the rights to publish it. It is not under one of the free licences in this list
+- Voices (`assets/voices.js`, itself CC BY-SA 4.0): made with Piper from Pierre and Jessica (UPMC / MaryTTS, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)) and SIWIS (University of Edinburgh, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Changed: they read English, at other pitches
 - Materials, skies, trees, plants, furniture and small objects: Poly Haven (CC0). Lawn: ambientCG (CC0). Font: Caveat (OFL). Engine: three.js (MIT). Texture decoder: Basis Universal (Apache 2.0). Mesh simplifier: meshoptimizer (MIT). Twigs of the trees: ez-tree (MIT, copyright (c) 2024 Daniel Greenheck)
 - Office chair, sofa, waste bin, wall clock and wall pictures: Amazon Berkeley Objects, © Amazon.com, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: fewer triangles, smaller pictures, other colours
 - From Sketchfab, all [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and changed (fewer triangles, other sizes and colours): toilet ["LEVYORKCARE"](https://sketchfab.com/3d-models/7ea7b60be1a0412b87d330148229b932) by audriusm, ["Computer Mouse"](https://sketchfab.com/3d-models/836aa5c61155474fba05ec15a8a29410) by pmm, ["family bike"](https://sketchfab.com/3d-models/692d4d1536f647acb6c7f652a99ecca7) by kreems, tap ["Grohe G-36265000"](https://sketchfab.com/3d-models/d265074377ae48f0bbe1b97e206ec80f) by trendforward

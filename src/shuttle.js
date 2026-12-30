@@ -81,6 +81,6 @@ function shuttle(dt) {
   else if (SH.ph === 'dark') { if (SH.t < .6) { if (SH.s < end) busDrive(dt, end + 30, 13); } else if (!SH.moved) { SH.moved = true; const [x, z] = placeSpot(G.shuttle.id); busRoute(x, z); SH.s = Math.max(SH.s, P0 && SH.path.stop - 62); busPlace(); busSeat(); G.yaw = SH.r - Math.PI / 2; G.shadow = null; } else if (SH.t > 1.1) { SH.moved = false; SH.ph = 'bring'; $('fade').classList.remove('on'); } }
 }
 function shuttleInit() {
-  Object.assign(HOME, { x: G.x, z: G.z, y: G.y }); for (const [box, go] of [[$('fast'), travelTo], [$('stops'), busGo]]) for (const [id, n] of PLACES) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { audioInit(); go(id); }; box.append(b); }
+  { const [x, z] = P(396, 128); Object.assign(HOME, { x, z, y: groundH(x, z) }); } /* the gate of Farm 3, not where you are now: with a saved day that can be anywhere */ for (const [box, go] of [[$('fast'), travelTo], [$('stops'), busGo]]) for (const [id, n] of PLACES) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { audioInit(); go(id); }; box.append(b); }
   $('pbus').onclick = () => { audioInit(); setMode('play'); busCall(); }; $('stopx').onclick = () => setMode('play'); addEventListener('keydown', e => { if (e.target.matches?.('input') || e.repeat || e.metaKey || e.ctrlKey) return; if (e.code === 'KeyB' && G.mode === 'play') busCall(); if (e.code === 'Escape' && G.mode === 'travel') setMode('play'); });
 }

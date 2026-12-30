@@ -12,6 +12,9 @@
 		float cn = sin( cp.x * .019 + sin( cp.y * .013 ) * 1.7 ) * sin( cp.y * .023 + sin( cp.x * .017 + 1. ) * 1.5 ) + .3 * sin( cp.x * .051 + cp.y * .043 + sin( cp.y * .07 ) * 1.3 ); directLight.color *= 1. - cd.g * smoothstep( .12, .5, cn ); }
 	}
 	#endif
+	#ifdef SUNLIT
+	directLight.color *= sfSun; // the small shadows in the joints
+	#endif
 	#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
 	if ( receiveShadow && dot( geometryNormal, directLight.direction ) > -.2 ) {
 		float csLeft = 1., csSun = 1., csK; vec2 csE; DirectionalLightShadow directionalLightShadow;
@@ -55,10 +58,10 @@ if ( any( isnan( gl_FragColor ) ) || any( isinf( gl_FragColor ) ) ) gl_FragColor
 
 /* leaves and grass: thousands of small cards one behind the other. They get the sun, its shadow and the colour of the sky, and none of the costly parts: no lamps, no reflections */
 THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace('#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )', '#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct ) && ! defined( LAMBERT )');
-const AIR = { up: { value: new THREE.Color() }, down: { value: new THREE.Color() } }, AIRS = { day: ['#c9d6e4', 3.3, '#a09a72', 1.7], dusk: ['#b3a8b8', 2.7, '#7a6650', .7], night: ['#5a6c94', .16, '#3a3c3a', .07] };
+const AIR = { up: { value: new THREE.Color() }, down: { value: new THREE.Color() } }, AIRS = { day: ['#c9d9ea', 4, '#a8a578', 2.3], dusk: ['#b4b0c4', 3.6, '#8a7a5c', 1.3], night: ['#6a7ea8', .34, '#3e4648', .14] };
 function setAir(k) { const [a, b, c, d] = AIRS[k]; AIR.up.value.set(a).multiplyScalar(b); AIR.down.value.set(c).multiplyScalar(d); }
 function airMat(o, name) { const m = new THREE.MeshLambertMaterial(o); m.name = name; m.userData = { space: 'x', metres: 1 }; return MAT[name] = m; }
-const airLight = q => { q.uniforms.airUp = AIR.up; q.uniforms.airDn = AIR.down; q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 airUp, airDn;').replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n irradiance += mix(airDn, airUp, inverseTransformDirection(normal, viewMatrix).y * .5 + .5);').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n #if defined( LEAF ) && NUM_DIR_LIGHTS > 0\n { float th = saturate(dot(- geometryViewDir, directionalLights[0].direction)); reflectedLight.directDiffuse += BRDF_Lambert(material.diffuseColor * vec3(1.08, 1.12, .5)) * directionalLights[0].color * (.10 + .5 * th * th * th); } /* the sun shines through the leaves */\n #endif'); };
+const airLight = q => { q.uniforms.airUp = AIR.up; q.uniforms.airDn = AIR.down; q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 airUp, airDn;').replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n irradiance += mix(airDn, airUp, inverseTransformDirection(normal, viewMatrix).y * .5 + .5);').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n #if defined( LEAF ) && NUM_DIR_LIGHTS > 0\n { float th = saturate(dot(- geometryViewDir, directionalLights[0].direction)); reflectedLight.directDiffuse += BRDF_Lambert(material.diffuseColor * vec3(1.1, 1.3, .42)) * mix(vec3(dot(directionalLights[0].color, vec3(.3, .6, .1))), directionalLights[0].color, .55) * (.14 + .8 * th * th * th); } /* the sun shines through the leaves */\n #endif'); };
 
 /* ---------- the three shadow maps ---------- */
 const CAS = (TOUCH ? [[15, 1024], [70, 1024]] : [[13, 2048], [42, 2048], [135, 2048]]).map(([half, px]) => ({ half, px, key: '' }));
@@ -105,9 +108,9 @@ function moverStep(dt) {
 function selfBody(dt) {
   const on = (G.mode === 'play' || G.mode === 'map' || G.mode === 'pause') && !G.dead && !held() && !inCar() && !G.swim && !G.shuttle; let s = MOVE.self; if (!on) { if (s) { s.on = false; s.spot.visible = false; } return; }
   const K = Object.keys(PEEPS).filter(k => !SPECIAL.test(k) && (!NET.sex || PEEPS[k].sex === NET.sex)), kind = isBoss(NET.id) ? 'Fabien' : roleOf(NET.name)?.kind || K[NET.id % K.length];
-  if (!s || s.kind !== kind) { if (s) scene.remove(s.spot); s = MOVE.self = person(kind, 'walk', G.x, G.y, G.z, 0, true); CREW.splice(CREW.indexOf(s), 1); s.spot = s.g.children[1]; s.g.remove(s.spot); scene.add(s.spot); striding(s); }
+  if (!s || s.kind !== kind) { if (s) scene.remove(s.spot); s = MOVE.self = person(kind, 'walk', G.x, G.y, G.z, 0, true); CREW.splice(CREW.indexOf(s), 1); s.spot = s.g.children[1]; s.g.remove(s.spot); s.spot.material = BLOB.m.clone(); scene.add(s.spot); striding(s); }
   s.on = true; Object.assign(s, { x: G.x, y: G.y, z: G.z, ry: G.yaw + Math.PI }); s.g.position.set(s.x, s.y, s.z); s.g.rotation.y = s.ry; stride(s, dt, G.mode === 'play' ? Math.hypot(G.sx || 0, G.sz || 0) : 0); if (G.low > .5) crouch(s);
-  const f = G.ground ? G.y : floorAt(G.x, G.z, G.y); s.spot.visible = f > -9 && G.y - f < 1.2; s.spot.position.set(G.x, f + .025, G.z);
+  const f = G.ground ? G.y : floorAt(G.x, G.z, G.y); { const out = G.room ? G.room.out : !farmIn(G.x, G.z) && (!inOut(G.x, G.z) || inPoly(PM(COURT), G.x, G.z)), m = s.spot.material; m.opacity += ((out ? 0 : .28) - m.opacity) * Math.min(1, dt * 6); } /* outside you have a real shadow; indoors only a hint of one */ s.spot.visible = f > -9 && G.y - f < 1.2 && s.spot.material.opacity > .01; s.spot.position.set(G.x, f + .025, G.z);
 }
 
 /* ---------- crepuscular rays: the bright sky round the sun, smeared away from it, so that every tree and roof in front of it cuts a shaft ---------- */
@@ -126,7 +129,7 @@ function makeRays(out, depth) {
   return { enabled: true, needsSwap: false, clear: false, renderToScreen: false, dispose() { }, setSize(w, h) { rt.forEach(r => r.setSize(Math.max(4, w >> 2), Math.max(4, h >> 2))); asp.value = w / h; },
     render(r) {
       f.uniforms.aoT.value = gtao.pdRenderTarget.texture; f.uniforms.aoK.value = gtao.enabled ? gtao.blendIntensity : 0; f.uniforms.glT.value = bloom.renderTargetsHorizontal[0].texture; f.uniforms.glK.value = bloom.enabled ? 1 : 0;
-      const d = sun.userData.dir, k = G.quality > 0 ? { day: .4, dusk: 1, night: .5 }[G.tod] * (G.rain ? 0 : 1) : 0, look = cam.getWorldDirection(f3).dot(d); RAYS.on.value = k * ss(.35, .75, look); if (RAYS.on.value <= .002) { RAYS.on.value = 0; return; }
+      const d = sun.userData.dir, k = G.quality > 0 ? { day: .34, dusk: .55, night: .3 }[G.tod] * (G.rain ? 0 : 1) : 0, look = cam.getWorldDirection(f3).dot(d); RAYS.on.value = k * ss(.35, .75, look); if (RAYS.on.value <= .002) { RAYS.on.value = 0; return; }
       v.copy(cam.position).addScaledVector(d, 400).project(cam); at.value.set(v.x * .5 + .5, v.y * .5 + .5); f.uniforms.raysC.value.copy(sun.color).multiplyScalar(sun.intensity * .065); const auto = r.autoClear; r.autoClear = false; for (const [m, t] of [[m1, rt[0]], [m2, rt[1]]]) { q.material = m; r.setRenderTarget(t); r.render(sc, oc); } r.autoClear = auto;
     } };
 }

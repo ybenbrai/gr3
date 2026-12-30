@@ -10,7 +10,7 @@ function reportOpen() {
   if (play) R.back = 'play'; const px = (x, z) => [x / S + OX, z / S + OY].map(a => +a.toFixed(1)), p = cam.position, ms = PACE.f.length ? PACE.f.reduce((a, b) => a + b, 0) / PACE.f.length : 0;
   R.shot = s; R.marks = []; R.cam = cam.clone(); R.cam.updateMatrixWorld(true);
   R.info = { when: new Date().toISOString(), room: G.room?.n || (G.mode === 'title' ? 'Main menu' : inPoly(OUTM, p.x, p.z) ? 'Corridor' : 'Outside'), floor: +G.y.toFixed(2), pos: [p.x, p.y, p.z].map(a => +a.toFixed(2)), plan: px(p.x, p.z), yaw: +(G.yaw || 0).toFixed(3), pitch: +(G.pitch || 0).toFixed(3), mode: G.mode, time: G.tod, rain: !!G.rain, quality: G.quality, scale: G.scale, fps: ms ? Math.round(1000 / ms) : null, window: [innerWidth, innerHeight, devicePixelRatio], gpu: (() => { const g = renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; })() };
-  $('rtext').value = ''; setMode('report'); reportDraw(); dlg.showModal(); $('rtext').focus();
+  $('rtext').value = ''; $('rsave').disabled = false; setMode('report'); reportDraw(); dlg.showModal(); $('rtext').focus();
 }
 function reportDraw() {
   const { shot, marks } = REPORT, c = $('rpic'), g = c.getContext('2d'); c.width = shot.width; c.height = shot.height; g.drawImage(shot, 0, 0); const r = Math.max(14, shot.width / 70); g.font = `700 ${r}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -22,11 +22,12 @@ function reportHit(u, v) { // what is under the mark
   const m = [].concat(h.object.material)[h.face?.materialIndex || 0] || {}, part = h.object.geometry.userData.names?.findLast(q => q[0] <= h.faceIndex)?.[1]; return { at: [u, v].map(a => +a.toFixed(4)), hit: part || m.name || h.object.name || h.object.type, object: h.object.name || undefined, instance: h.instanceId, distance: +h.distance.toFixed(2), pos: h.point.toArray().map(a => +a.toFixed(2)), plan: [h.point.x / S + OX, h.point.z / S + OY].map(a => +a.toFixed(1)) };
 }
 async function reportSave() {
+  if ($('rsave').disabled) return; $('rsave').disabled = true; /* one report, however often you click */
   const R = REPORT, pic = $('rpic'), text = $('rtext').value.trim(), i = R.info, f = Math.max(16, Math.round(pic.width / 80)), c = document.createElement('canvas'), g = c.getContext('2d'), font = `500 ${f}px system-ui,sans-serif`, lines = []; g.font = font;
   for (const para of (text || 'No text').split('\n')) { let l = ''; for (const w of para.split(' ')) { if (l && g.measureText(l + ' ' + w).width > pic.width - f * 2) { lines.push(l); l = w; } else l = l ? l + ' ' + w : w; } lines.push(l); }
   lines.push(`${i.room} · floor ${i.floor} m · plan ${i.plan.join(', ')} · ${i.time}${i.rain ? ', rain' : ''} · quality ${i.quality}, scale ${i.scale}${i.fps ? ', ' + i.fps + ' fps' : ''}`);
   c.width = pic.width; c.height = pic.height + Math.round(f * 1.5 * lines.length + f * 1.2); g.fillStyle = '#1d2429'; g.fillRect(0, 0, c.width, c.height); g.drawImage(pic, 0, 0); g.font = font; g.textBaseline = 'top'; lines.forEach((l, n) => { g.fillStyle = n === lines.length - 1 ? '#8ee6da' : '#fff'; g.fillText(l, f, pic.height + f * .8 + n * f * 1.5); });
-  const b = await new Promise(r => c.toBlob(r, 'image/png')), out = pngText(new Uint8Array(await b.arrayBuffer()), 'gr3', JSON.stringify({ text, ...i, marks: R.marks })), a = document.createElement('a'), d = new Date(), two = n => String(n).padStart(2, '0');
+  const b = Uint8Array.from(atob(c.toDataURL('image/png').split(',')[1]), q => q.charCodeAt(0)) /* at once: toBlob waits for a quiet moment, which a running game does not have */, out = pngText(b, 'gr3', JSON.stringify({ text, ...i, marks: R.marks })), a = document.createElement('a'), d = new Date(), two = n => String(n).padStart(2, '0');
   a.href = URL.createObjectURL(out); a.download = `gr3-report-${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); $('report').close(); toast('Report saved', a.download + ' is in your download folder.');
 }
 function reportInit() {

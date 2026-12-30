@@ -4,17 +4,24 @@ try { BLOOD.on = localStorage.getItem('gr3blood') !== '0'; } catch { }
 const SITEN = [14, 9, 9, 9, 9], MAXBODIES = 24, siteOf = () => { const f = farmBy(G); return f < 3 ? f : Math.hypot(...[0, 1].map(i => placeSpot(3)[i] - [G.x, G.z][i])) < Math.hypot(...[0, 1].map(i => placeSpot(4)[i] - [G.x, G.z][i])) ? 3 : 4; };
 const victim = p => !p.boss && !p.net && !p.name && !p.quiet && !p.swim; // people with a name are left alone
 
+/* the pool, and a hand's breadth round it: nobody strolls or flees into the water. Whoever is in it already may walk out */
+const atPool = (x, z) => Math.abs(x) < 40 && Math.abs(z) < 40 && (inPoly(POOLM, x, z) || inPoly(POOLM, x + .35, z) || inPoly(POOLM, x - .35, z) || inPoly(POOLM, x, z + .35) || inPoly(POOLM, x, z - .35));
 /* one step on foot with the game's own collisions. False: something is in the way */
 function footStep(p, dx, dz) {
-  const y0 = p.y, r = asBody(p.x, p.y, p.z, () => { stepMove(dx, dz); return [G.x, G.z, floorAt(G.x, G.z, p.y + .1)]; }); if (r[2] < y0 - .55 || r[2] === -Infinity || carInWay(r[0], r[1], y0)) return false;
+  const y0 = p.y, r = asBody(p.x, p.y, p.z, () => { stepMove(dx, dz); return [G.x, G.z, floorAt(G.x, G.z, p.y + .1)]; }); if (r[2] < y0 - .55 || r[2] === -Infinity || carInWay(r[0], r[1], y0) || atPool(r[0], r[1]) && !atPool(p.x, p.z)) return false;
   const ok = Math.hypot(r[0] - p.x - dx, r[1] - p.z - dz) < Math.hypot(dx, dz) * .6; p.x = r[0]; p.z = r[1]; p.y += (r[2] - p.y) * .35; return ok;
 }
-function room(p, a, l) { let d = 0; for (; d < l; d += .45) { const x = p.x + Math.sin(a) * (d + .45), z = p.z + Math.cos(a) * (d + .45), q = resolve(x, z, p.y), f = floorAt(x, z, p.y + .3); if (Math.hypot(q[0] - x, q[1] - z) > .06 || Math.abs(f - p.y) > .4 + d * .1 || carInWay(x, z, p.y)) break; } return d; } // how far it is clear in direction a
+function room(p, a, l) { let d = 0; const wet = atPool(p.x, p.z); for (; d < l; d += .45) { const x = p.x + Math.sin(a) * (d + .45), z = p.z + Math.cos(a) * (d + .45), q = resolve(x, z, p.y), f = floorAt(x, z, p.y + .3); if (Math.hypot(q[0] - x, q[1] - z) > .06 || Math.abs(f - p.y) > .4 + d * .1 || carInWay(x, z, p.y) || !wet && atPool(x, z)) break; } return d; } // how far it is clear in direction a
 
 /* ---------- strolling ---------- */
-function populate(site) {
-  SITES.add(site); const [sx, sz, sy] = placeSpot(site), K = Object.keys(PEEPS).filter(k => k !== 'clips' && !SPECIAL.test(k)), n = TOUCH ? Math.ceil(SITEN[site] * .6) : SITEN[site];
-  for (let i = 0; i < n; i++) { const q = { x: sx, y: sy, z: sz }, far = 6 + 30 * (i + 1) / n; for (let k = 0, a = i * 2.4; k < 14; k++) { const l = room(q, a, 9); for (let d = 0; d < l - .5; d += .4) footStep(q, Math.sin(a) * .4, Math.cos(a) * .4); if (Math.hypot(q.x - sx, q.z - sz) > far && !nearRoad(q.x, q.z, 1)) break; a += 1 + Math.random() * 4; }
+const ARRIVE = []; // sites whose people are being placed: a little in each frame, or the game stands still for a moment when you arrive
+function arriveStep(ms) { const end = performance.now() + ms; while (ARRIVE.length) { if (ARRIVE[0].next().done) ARRIVE.shift(); if (performance.now() >= end) return; } }
+function* populate(site) {
+  const [sx, sz, sy] = placeSpot(site), K = Object.keys(PEEPS).filter(k => k !== 'clips' && !SPECIAL.test(k)), n = TOUCH ? Math.ceil(SITEN[site] * .6) : SITEN[site];
+  const at = [], gap = q => Math.min(1.5 * Math.hypot(q.x - sx, q.z - sz) - 12, ...at.map(o => Math.hypot(q.x - o.x, q.z - o.z) + 4 * Math.abs(q.y - o.y))); // how far from the others, and further still from the place where you arrive
+  const walk = function* (i) { const q = { x: sx, y: sy, z: sz }, far = 10 + 26 * (i + 1) / n; for (let k = 0, a = Math.random() * 6.28; k < 18; k++) { const l = room(q, a, 9); for (let d = 0; d < l - .5; d += .4) footStep(q, Math.sin(a) * .4, Math.cos(a) * .4); if (Math.hypot(q.x - sx, q.z - sz) > far) break; a += 1 + Math.random() * 4; yield; } return q; };
+  const spot = () => { const j = Math.random() * NAV.X.length | 0; return { x: NAV.X[j], y: NAV.Y[j], z: NAV.Z[j] }; }; // Farm 3: anywhere you can walk to
+  for (let i = 0; i < n; i++) { let q = null, bs = -Infinity; const nav = !site && NAV.X.length > 4000; for (let k = 0; k < (nav ? 40 : 5); k++) { yield; const c = nav ? spot() : yield* walk(i); if (atPool(c.x, c.z) || nearRoad(c.x, c.z, 1) || carInWay(c.x, c.z, c.y) || nav && room(c, Math.random() * 6.28, 3) < 1.5) continue; const s = Math.min(16, gap(c)); if (s > bs) { bs = s; q = c; if (s >= 16) break; } } q ||= yield* walk(i); at.push(q); yield;
     const p = person(K[(i * 3 + site * 5) % K.length], 'walk', q.x, q.y, q.z, Math.random() * 6.28, true, { walker: 1, home: [q.x, q.z], site }); p.y = q.y; loosen(p); WALKERS.push(p); }
 }
 function loosen(p) { // from now on this person is moved here instead of in crew()
@@ -80,7 +87,7 @@ function buryOne() { // too many bodies for the graphics card: the oldest goes, 
 
 /* ---------- every frame ---------- */
 function peopleStep(dt) {
-  if (G.mode === 'title' || !G.started || !BLOOD.pools) return; const site = siteOf(); if (!SITES.has(site) && !G.car && !G.shuttle) populate(site); bloodStep(dt); if (BODIES.length > MAXBODIES) buryOne(); BLOOD.cry -= dt; const freeze = inGame('boss'), car = inCar();
+  if (G.mode === 'title' || !G.started || !BLOOD.pools) return; const site = siteOf(); if (!SITES.has(site) && !G.car && !G.shuttle) { SITES.add(site); ARRIVE.push(populate(site)); } arriveStep(1); bloodStep(dt); if (BODIES.length > MAXBODIES) buryOne(); BLOOD.cry -= dt; const freeze = inGame('boss'), car = inCar();
   for (const q of YELL) { if (!q.p) continue; q.t -= dt; if (q.t <= 0 || q.p.down || !q.p.g.parent) { q.p = null; q.s.visible = false; continue; } q.s.visible = true; q.s.position.set(q.p.x, q.p.y + 2.05 + (1.5 - q.t) * .15, q.p.z); tagSize(q.s, q.p, 1.35); }
   for (const p of [...LOOSE]) {
     const dx = p.x - cam.position.x, dz = p.z - cam.position.z, d = Math.hypot(dx, dz); if (d > 90 && !(p.flee > 0) && !p.down) { if (p.g.parent) scene.remove(p.g); if (!p.walker) settle(p); continue; }
