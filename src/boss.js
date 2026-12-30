@@ -89,7 +89,17 @@ function bossThink(dt) { // FB.know: the last place he saw or heard somebody. He
 }
 function bossHome() { const [x, z] = P(402, 420); Object.assign(FB, { x, z, y: floorAt(x, z, 1), path: null, see: false, know: null, notice: 0, search: 0, lost: 9, sp: 0, say: 1 }); }
 const SAY = { q: [], now: null, mao: false, wait: 0 }; if (window.speechSynthesis) speechSynthesis.getVoices(); // the first call only starts loading them
-function speak(text, vol, lang = 'en', her, mad, again = 0) { // only voices that live on this computer
+const CLIPS = {}; // recorded lines, English with a French accent: assets/voices.js, made by tools/voices.py
+function sayClip(text, vol, mad) { // true when there is a recording of it
+  const k = window.VOICES?.[text] ? text : mad && window.VOICES?.['*won'] ? '*won' : null; if (!k || !AC) return false; if (SAY.mao && (SAY.now || SAY.q.length) && !mad && SHOUTS.includes(text)) return true; // Fabien does not shout MAO down
+  SAY.mao = !!mad; SAY.q = [{ clip: k, text, vol: Math.min(1, vol) }]; sayNext(); return true;
+}
+function playClip(u, done) {
+  const go = b => { if (SAY.now !== u) return; const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = b; g.gain.value = u.vol * 1.5; s.connect(g).connect(master); s.onended = done; s.start(); };
+  if (CLIPS[u.clip]) return go(CLIPS[u.clip]); AC.decodeAudioData(Uint8Array.from(atob(VOICES[u.clip]), c => c.charCodeAt(0)).buffer).then(b => go(CLIPS[u.clip] = b), done);
+}
+function speak(text, vol, lang = 'en', her, mad, again = 0) { // a recording; without one, only voices that live on this computer
+  if (!G.mute && vol >= .05 && sayClip(text, vol, mad)) return;
   if (G.mute || vol < .05) return; const S = window.speechSynthesis, V = S ? S.getVoices().filter(v => v.localService && v.lang.toLowerCase().startsWith(lang)) : [];
   if (SAY.mao && (SAY.now || SAY.q.length) && !mad && SHOUTS.includes(text)) return; // Fabien does not shout MAO down
   if (S && !S.getVoices().length && again < 8) { clearTimeout(SAY.wait); SAY.wait = setTimeout(() => speak(text, vol, lang, her, mad, again + 1), 250); return; }
@@ -98,8 +108,8 @@ function speak(text, vol, lang = 'en', her, mad, again = 0) { // only voices tha
   SAY.mao = !!mad; SAY.q = lines.map((t, i) => { const u = new SpeechSynthesisUtterance(t); u.voice = v; u.lang = v.lang; u.pitch = ai ? .45 - i * .07 : mad ? i ? .75 : 1.35 : .8; u.rate = ai ? .85 : mad ? i ? .95 : 1.25 : 1.05; u.volume = Math.min(1, vol); return u; }); sayNext();
 }
 function sayNext() { // one at a time: stopping a voice that is just starting can silence the browser for good, so the word being said is finished and the rest is dropped
-  if (SAY.now || !SAY.q.length) return; const u = SAY.now = SAY.q.shift(), done = () => { if (SAY.now !== u) return; clearTimeout(t); SAY.now = null; sayNext(); }, t = setTimeout(() => { if (SAY.now !== u) return; speechSynthesis.cancel(); setTimeout(done, 400); }, 9000 + u.text.length * 100);
-  u.onend = u.onerror = done; speechSynthesis.speak(u);
+  if (SAY.now || !SAY.q.length) return; const u = SAY.now = SAY.q.shift(), done = () => { if (SAY.now !== u) return; clearTimeout(t); SAY.now = null; sayNext(); }, t = setTimeout(() => { if (SAY.now !== u) return; window.speechSynthesis?.cancel(); setTimeout(done, 400); }, 9000 + u.text.length * 100);
+  if (u.clip) return playClip(u, done); u.onend = u.onerror = done; speechSynthesis.speak(u);
 }
 function laugh() { // without any voice on the device MAO at least laughs
   if (!AC) return; for (let i = 0; i < 6; i++) { const t = AC.currentTime + i * .19, o = AC.createOscillator(), g = AC.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(210 - i * 13, t); o.frequency.exponentialRampToValueAtTime(140 - i * 9, t + .13); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.5, t + .025); g.gain.exponentialRampToValueAtTime(.001, t + .15); for (const [f, q] of [[560, 6], [1750, 9]]) { const b = AC.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; o.connect(b).connect(g); } g.connect(master); o.start(t); o.stop(t + .17); }
