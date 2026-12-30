@@ -30,6 +30,7 @@ Open `index.html` in Chrome (tested). Other recent browsers with WebGL 2 should 
 - `src/arcade.js`: the games in the gaming rooms: Invoice Snake, Bug Breaker, table football, and which machine plays what
 - `src/garage.js`: the car yards of Farm 1 and 2: fences, chargers with cables, wrecks
 - `src/shuttle.js`: fast travel, and the Odoo shuttle bus with its passengers
+- `index.html`, `assets/load1.webp` to `load3f.webp`: the loading screen; the files with an f hold only the person, so they can drift apart from the background
 - `src/people.js`: colleagues strolling around every office, their panic when somebody shoots, blood and bodies, and Wajih with his coffee and his fist
 - `src/folk.js`: Youssef, Wajih, Hamza, Mark, the swimmer, the man in the kitchen, Cécile, MAO the duck man, and the rusty car
 - `src/boss.js`: Fabien. How he finds his way, what he can see, and the chase
