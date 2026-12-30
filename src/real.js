@@ -49,7 +49,7 @@ const PUDDLE = `
  #ifdef PUDDLE
   pud *= puddleOk;
  #endif
- roughnessFactor = mix(roughnessFactor, .04, pud); diffuseColor.rgb *= 1. - .45 * pud; }
+ roughnessFactor *= 1. - .45 * wet * step(.5, abs(fn.y)); roughnessFactor = mix(roughnessFactor, .04, pud); diffuseColor.rgb *= 1. - .45 * pud; }
 #endif
 `;
 const PUDDLE_N = `
@@ -60,10 +60,11 @@ const PUDDLE_N = `
 function outMat(m) { // everything lit by the sky: weathering, puddles, and reflections of what is really there
   const own = Object.hasOwn(m, 'onBeforeCompile') ? m.onBeforeCompile : null; if (own && !/^(terrain|blade|iwin|pooltile)$/.test(m.name)) return;
   m.onBeforeCompile = function (q, r) {
-    own?.call(this, q, r); Object.assign(q.uniforms, RF); RF_VERT(q);
-    q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>' + RF_PARS).replace('#include <color_fragment>', '#include <color_fragment>' + WEATHER).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + PUDDLE).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + PUDDLE_N)
+    own?.call(this, q, r); Object.assign(q.uniforms, RF, SS, LM); delete q.uniforms.has; RF_VERT(q);
+    q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>' + RF_PARS + SS_PARS + LM_PARS).replace('#include <color_fragment>', '#include <color_fragment>' + WEATHER).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + PUDDLE).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + PUDDLE_N)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-      if (oOn > 0. && material.roughness < .75) { float k = oOn * inBox(vGiP, oLo, oHi, .5); if (k > 0.) { vec3 rr = wDir(reflect(-geometryViewDir, normalize(mix(geometryNormal, geometryNormal, 1.)))); radiance = mix(radiance, boxCube(oT, vGiP, rr, oLo, oHi, oC, rLod(material.roughness)), k * smoothstep(.75, .45, material.roughness)); } }`);
+      if (oOn > 0. && material.roughness < .75) { float k = oOn * inBox(vGiP, oLo, oHi, .5); if (k > 0.) { vec3 rr = wDir(reflect(-geometryViewDir, normalize(mix(geometryNormal, geometryNormal, 1.)))); radiance = mix(radiance, boxCube(oT, vGiP, rr, oLo, oHi, oC, rLod(material.roughness)), k * smoothstep(.75, .45, material.roughness)); } }
+      ` + SS_MIX + LM_LIGHT); relief(q);
   }; m.customProgramCacheKey = () => 'out' + (own ? m.name : '');
 }
 function glassMat(m, inside) { // window panes: clear head-on, a mirror at a flat angle, each pane slightly uneven
@@ -82,7 +83,7 @@ function dressMaterials() {
   RF.wNoise.value = makeNoise(); RF.rT.value = cubeRT(4).texture; RF.oT.value = cubeRT(4).texture;
   const G = { e: 1, slate: 2, clay: 3, cobble: 4, xstone: 4, deck: 4, paver: 4, gravel: 4, xbrick: 4, blue: 5, zinc: 5 };
   for (const [k, v] of Object.entries(G)) if (MAT[k]) MAT[k].defines = { ...MAT[k].defines, GRIME: v };
-  MAT.terrain.defines = { ...MAT.terrain.defines, PUDDLE: 1 };
+  MAT.terrain.defines = { ...MAT.terrain.defines, PUDDLE: 1 }; for (const k of ['terrain', 'terrain2']) if (MAT[k]) MAT[k].defines = { ...MAT[k].defines, SUNLIT: 1 };
   for (const m of new Set(Object.values(MAT))) if (m.isMeshStandardMaterial && m.userData.space === 'x' && m.name !== 'glass') outMat(m); glassMat(MAT.glass, false); glassMat(MAT.iglass, true); swayMat(MAT.bole, 9.7);
 }
 /* height above the ground outside, so that dirt collects at the foot of the walls */

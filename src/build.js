@@ -23,7 +23,7 @@ function loadTex(uri, srgb) {
 /* KTX2: the picture stays compressed on the graphics chip and takes a quarter of the memory */
 let KTX; const bytes = s => Uint8Array.from(atob(s.slice(s.indexOf(',') + 1)), c => c.charCodeAt(0)).buffer;
 function loadKtx(uri) {
-  return new Promise((ok, no) => KTX.parse(bytes(uri), t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (TOUCH) t.onUpdate = () => { const go = () => window.READY ? t.mipmaps.forEach(m => { m.data = null; }) : setTimeout(go, 500); go(); }; ok(t); }, no));
+  return new Promise((ok, no) => KTX.parse(bytes(uri), t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (TOUCH) while (t.mipmaps.length > 1 && t.mipmaps[0].width > 512) { t.mipmaps.shift(); t.image.width = t.mipmaps[0].width; t.image.height = t.mipmaps[0].height; } /* phones: a quarter of the memory or less */ if (TOUCH) t.onUpdate = () => { const go = () => window.READY ? t.mipmaps.forEach(m => { m.data = null; }) : setTimeout(go, 500); go(); }; ok(t); }, no));
 }
 async function loadTextures(progress) {
   const ks = Object.keys(TEX); let n = 0; THREE.Cache.enabled = true; THREE.Cache.add('basis_transcoder.js', BASIS_JS); THREE.Cache.add('basis_transcoder.wasm', bytes(BASIS_WASM)); KTX = new THREE.KTX2Loader().detectSupport(renderer); await KTX.init(); THREE.Cache.enabled = false; THREE.Cache.clear(); window.BASIS_JS = window.BASIS_WASM = null;
@@ -35,7 +35,7 @@ async function loadTextures(progress) {
 /* space 'x' = lit by the sky, 'i' = lit by the soft indoor environment */
 function mat(name, space, o = {}, tex, metres = 2) {
   const m = new THREE.MeshStandardMaterial(o); m.name = name; m.userData = { space, metres };
-  if (tex) { const t = imgCache[tex]; m.map = t.d; m.normalMap = t.n; m.roughnessMap = t.r; m.roughness = o.roughness ?? 1; }
+  if (tex) { const t = imgCache[tex]; m.map = t.d; m.normalMap = t.n; m.roughnessMap = t.r; m.roughness = o.roughness ?? 1; surfaced(m, tex); }
   MAT[name] = m; return m;
 }
 function makeMaterials() {
