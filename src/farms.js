@@ -13,7 +13,7 @@ const farmIn = (x, z) => { const f = farmAt(x, z); return !!f && f.feetM.some(p 
 function farmPart(me, zone, m) { const q = /^F(\d)(~?)/.exec(zone); if (!q) return; const M = me.material, inside = M.userData?.space === 'i' && !me.userData.shell; FARMPARTS.push({ me, f: FARMS.find(f => f.id === +q[1]), far: !!q[2], inn: inside || /^(glass|grime|contact)$/.test(m || M.name) }); }
 function farmPane(a, b, c, d) { FAR = '~'; quad('hwin', a, b, c, d); quad('hwin', b, a, d, c); FAR = ''; } // from a distance a window is a dark pane, and there is no room behind it
 function farmStep(p, force) {
-  if (G.frame % 10 && !force) return; for (const f of FARMS) { const d = Math.max(0, Math.hypot(p.x - f.mid[0], p.z - f.mid[1]) - f.half), near = d < 45 && G.mode !== 'title', any = d < 520; if (near === f.near && any === f.any && !force) continue; f.near = near; f.any = any; for (const q of FARMPARTS) if (q.f === f) q.me.visible = any && (q.far ? !near : near || !q.inn); G.shadow = null; }
+  const L = farmStep.at ||= V3(1e9, 0, 0), jump = Math.hypot(p.x - L.x, p.z - L.z) > 5; L.copy(p); if (G.frame % 10 && !force && !jump) return; /* after a jump: at once, or the walls are missing for some frames */ for (const f of FARMS) { const d = Math.max(0, Math.hypot(p.x - f.mid[0], p.z - f.mid[1]) - f.half), near = d < 45 && G.mode !== 'title', any = d < 520; if (near === f.near && any === f.any && !force) continue; f.near = near; f.any = any; for (const q of FARMPARTS) if (q.f === f) q.me.visible = any && (q.far ? !near : near || !q.inn); G.shadow = null; }
 }
 
 /* ---------- building ---------- */

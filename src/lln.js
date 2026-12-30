@@ -59,7 +59,7 @@ function buildMotorway() { // cars that never stop, both ways
 }
 function motorway(dt) {
   if (!LLT.c.length) return; if (!inLLN(cam.position.x)) { if (LLT.on !== false) { LLT.on = false; for (const { im } of LLT.park.pool) im.visible = false; } return; } LLT.on = true; const o = TR.o; for (const c of LLT.c) { const P = c.p, len = (P.length - 2) * 4; c.s = (c.s + c.v * dt) % len; const k = Math.min(P.length - 2, Math.floor(c.s / 4)), t = c.s / 4 - k, a = P[k], b = P[k + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, x = a[0] + (b[0] - a[0]) * t - uz * c.side, z = a[1] + (b[1] - a[1]) * t + ux * c.side; o.position.set(x, groundH(x, z) + .06, z); o.rotation.set(0, Math.atan2(-uz, ux), 0); o.updateMatrix(); c.set.m[c.k].copy(o.matrix); }
-  carSwap(LLT.park, cam.position); fillCars(LLT.park);
+  carSwap(LLT.park, cam.position); carFar(LLT.park, cam.position, () => Infinity); fillCars(LLT.park);
 }
 
 /* ---------- furniture and pictures ---------- */
