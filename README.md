@@ -33,6 +33,7 @@ Open `index.html` in Chrome (tested). Other recent browsers with WebGL 2 should 
 - `src/online.js`: other players, riding along in their cars
 - `src/report.js`: Ctrl + H saves a picture with your marks and text as a PNG in the download folder. `python3 tools/report.py` prints the place and the marked objects
 - `tools/profile.mjs`: finds what costs the most time. `node tools/profile.mjs` measures 4 fixed places, `node tools/profile.mjs report.png` the place of a Ctrl + H report, and `--compare work/profile/<run>.json` shows the change since an earlier run. Close the game first. It needs Google Chrome and playwright-core. The other options are at the top of the file
+- `tools/bench.mjs`: compares two versions of the game with a fixed clock and the same chance every time: 12 places and a walk that looks for hitches. `node tools/bench.mjs --dir <old copy> --label old`, then `node tools/bench.mjs --compare old`. The options are at the top of the file
 - `src/save.js`: keeps your day (tasks, ducks, place, time) in the browser, so that a refresh does not reset it
 - `src/guns.js`: guns, for players only
 - `src/chat.js`: chat, whispers (`/whisper`, `/r`), scoreboard, the "What's new" screen (change `NEWS` to show it again)

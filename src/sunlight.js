@@ -68,9 +68,9 @@ function makeSun() {
 }
 function placeSun() { // a map is drawn again only when you have moved far enough in it, or when something in it moved (G.shadow = null)
   { const t = TOD[G.tod]; CAS[1].l.color.setRGB(t.mist * (G.rain ? 2 : 1), G.rain ? 0 : t.cloud, WIND.value % 9000); }
-  const p = G.mode === 'title' ? V3(0, 0, 0) : cam.position, d = sun.userData.dir, sky = G.tod + d.x; if (G.sunKey !== sky) { G.sunKey = sky; for (const c of CAS) c.key = ''; } else if (G.shadow === null) for (const c of CAS) if (c.half < 60) c.key = ''; G.shadow = 1;
+  const p = G.mode === 'title' ? V3(0, 0, 0) : cam.position, d = sun.userData.dir, sky = G.tod + d.x; if (G.sunKey !== sky) { G.sunKey = sky; for (const c of CAS) c.key = ''; } else if (G.shadow === null) { CAS[0].key = ''; CAS[1].due = CAS[1].half < 60; } else if (G.shadow === 0) CAS[0].key = ''; G.shadow = 1; // the middle map takes its turn one frame later, so that one frame never draws both
   const U = V3(d.z, 0, -d.x).normalize(), W = d.clone().cross(U); let n = 0;
-  for (const c of CAS) { const st = c.half * .16, key = Math.round(p.x / st) + ',' + Math.round(p.y / 6) + ',' + Math.round(p.z / st); if (key === c.key || n && c.half > 60 && c.key) continue; c.key = key; n++;
+  for (const c of CAS) { if (c.due && !n) { c.due = false; c.key = ''; } const st = c.half * .16, key = Math.round(p.x / st) + ',' + Math.round(p.y / 6) + ',' + Math.round(p.z / st); if (key === c.key || n && c.half > 60 && c.key) continue; c.key = key; n++;
     const t = V3(Math.round(p.x / st) * st, Math.max(0, p.y - 2), Math.round(p.z / st) * st), px = 2 * c.half / c.px, u = t.dot(U), w = t.dot(W); t.addScaledVector(U, Math.round(u / px) * px - u).addScaledVector(W, Math.round(w / px) * px - w); // whole pixels, or the edges swim
     c.l.target.position.copy(t); c.l.position.copy(t).addScaledVector(d, c.r); c.l.target.updateMatrixWorld(); c.l.updateMatrixWorld(); c.l.shadow.needsUpdate = true; }
   if (n) renderer.shadowMap.needsUpdate = true;
@@ -83,7 +83,7 @@ function moverInit() {
   const c = CAS[0], g = renderer.getContext(), sm = renderer.shadowMap, draw = sm.render, rb = g.createRenderbuffer(); MOVE.fb = g.createFramebuffer();
   g.bindRenderbuffer(g.RENDERBUFFER, rb); g.renderbufferStorage(g.RENDERBUFFER, g.DEPTH_COMPONENT24, c.px, c.px); g.bindRenderbuffer(g.RENDERBUFFER, null);
   renderer.state.bindFramebuffer(g.FRAMEBUFFER, MOVE.fb); g.framebufferRenderbuffer(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.RENDERBUFFER, rb); g.drawBuffers([g.NONE]); renderer.state.bindFramebuffer(g.FRAMEBUFFER, null);
-  c.l.shadow.camera.layers.set(MOVE.layer); MOVE.sc = new THREE.Scene(); MOVE.sc.overrideMaterial = new THREE.MeshDepthMaterial({ side: THREE.BackSide });
+  c.l.shadow.camera.layers.set(MOVE.layer); MOVE.sc = new THREE.Scene(); MOVE.sc.matrixWorldAutoUpdate = false; MOVE.sc.overrideMaterial = new THREE.MeshDepthMaterial({ side: THREE.BackSide });
   sm.render = function (l, s, cm) { if (MOVE.on) return; const fresh = c.l.shadow.needsUpdate && sm.needsUpdate && l.includes(c.l); draw.call(sm, l, s, cm); if (fresh || MOVE.due && l.includes(c.l)) movers(fresh); };
 }
 function movers(fresh) {
@@ -91,7 +91,7 @@ function movers(fresh) {
   const copy = (from, to, [x0, y0, x1, y1]) => { st.bindFramebuffer(g.READ_FRAMEBUFFER, from); st.bindFramebuffer(g.DRAW_FRAMEBUFFER, to); g.blitFramebuffer(x0, y0, x1, y1, x0, y0, x1, y1, g.DEPTH_BUFFER_BIT, g.NEAREST); };
   g.disable(g.SCISSOR_TEST); if (fresh) copy(live, MOVE.fb, [0, 0, N, N]); else for (const r of MOVE.rects) copy(MOVE.fb, live, r); st.bindFramebuffer(g.READ_FRAMEBUFFER, null); st.bindFramebuffer(g.DRAW_FRAMEBUFFER, null);
   C.updateMatrixWorld(); const k = N / 2 / c.half; MOVE.rects = []; const L = MOVE.list.filter(([o, r, up]) => { const v = o.position.clone(); v.y += up; v.applyMatrix4(C.matrixWorldInverse); const q = [v.x - r, v.y - r, v.x + r, v.y + r].map(a => Math.max(0, Math.min(N, Math.round(a * k + N / 2)))); if (q[0] >= q[2] || q[1] >= q[3]) return false; MOVE.rects.push(q); return true; });
-  MOVE.on = true; renderer.autoClear = false; renderer.setRenderTarget(T); MOVE.sc.children = L.map(a => a[0]); if (L.length) renderer.render(MOVE.sc, C); MOVE.sc.children = []; renderer.autoClear = ac; renderer.setRenderTarget(rt); MOVE.on = false;
+  MOVE.on = true; renderer.autoClear = false; renderer.setRenderTarget(T); MOVE.sc.children = L.map(a => a[0]); for (const o of MOVE.sc.children) if (o.parent !== scene) o.updateMatrixWorld(); /* the others have just had their turn */ if (L.length) renderer.render(MOVE.sc, C); MOVE.sc.children = []; renderer.autoClear = ac; renderer.setRenderTarget(rt); MOVE.on = false;
 }
 /* who moves here, nearest first: [thing, radius, height of its middle] */
 function moverStep(dt) {

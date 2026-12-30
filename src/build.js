@@ -147,17 +147,19 @@ function flushBuckets() {
 }
 
 /* ---------- collision ---------- */
-const COL = [], GRID = new Map(), gk = (x, z) => Math.floor(x / 3) + ',' + Math.floor(z / 3);
+const COL = [], GRID = new Map(), ck = (i, k) => (i + 5000) * 10000 + k + 5000 /* a number, not a text: this is asked hundreds of times in a frame */, gk = (x, z) => ck(Math.floor(x / 3), Math.floor(z / 3));
 function collider(cx, cz, ang, hw, hd, y0, y1) { // oriented box; ang is the direction of its width axis
   const c = { cx, cz, ux: Math.cos(ang), uz: Math.sin(ang), hw, hd, y0, y1 }; COL.push(c);
-  const r = Math.hypot(hw, hd) + .5; for (let x = Math.floor((cx - r) / 3); x <= Math.floor((cx + r) / 3); x++) for (let z = Math.floor((cz - r) / 3); z <= Math.floor((cz + r) / 3); z++) { const k = x + ',' + z; (GRID.get(k) || GRID.set(k, []).get(k)).push(c); }
+  const r = Math.hypot(hw, hd) + .5; for (let x = Math.floor((cx - r) / 3); x <= Math.floor((cx + r) / 3); x++) for (let z = Math.floor((cz - r) / 3); z <= Math.floor((cz + r) / 3); z++) { const k = ck(x, z); (GRID.get(k) || GRID.set(k, []).get(k)).push(c); }
 }
 const SURF = []; // walkable surfaces {p: poly m, h: holes m, y | f(x,z)}
 function inPoly(p, x, z) { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+const inHole = (h, x, z) => { for (let i = 0; i < h.length; i++) if (inPoly(h[i], x, z)) return true; return false; };
 function surface(p, y, h = []) {
   const xs = p.map(a => a[0]), zs = p.map(a => a[1]); SURF.push({ p, h, y: typeof y === 'number' ? y : 0, f: typeof y === 'function' ? y : null, b: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] });
 }
 let OUTM; // building outline in metres
+const OUTB = { of: null, b: null }, inOut = (x, z) => { if (OUTB.of !== OUTM) { OUTB.of = OUTM; const X = OUTM.map(a => a[0]), Z = OUTM.map(a => a[1]); OUTB.b = [Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)]; } const b = OUTB.b; return x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3] && inPoly(OUTM, x, z); }; // inside it? Most places are far outside
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function groundH(x, z) { // terrain, from the LiDAR survey: higher to the west, dropping to the road in the north
   if (inLLN(x)) return llnH(x, z);
@@ -173,8 +175,8 @@ function floorAt(x, z, feet, step = .5) { // hairline gaps between slabs (door t
 }
 function floor1(x, z, feet, step) { // highest surface not more than one step above the feet
   let best = -Infinity;
-  for (const s of surfAt(x, z)) { if (x < s.b[0] || x > s.b[1] || z < s.b[2] || z > s.b[3]) continue; const y = s.f ? s.f(x, z) : s.y; if (y === null || y > feet + step || y <= best) continue; if (inPoly(s.p, x, z) && !s.h.some(h => inPoly(h, x, z))) best = y; }
-  if (!inPoly(OUTM, x, z)) { const g = groundH(x, z); if (g <= feet + step && g > best) best = g; }
+  for (const s of surfAt(x, z)) { if (x < s.b[0] || x > s.b[1] || z < s.b[2] || z > s.b[3]) continue; const y = s.f ? s.f(x, z) : s.y; if (y === null || y > feet + step || y <= best) continue; if (inPoly(s.p, x, z) && !inHole(s.h, x, z)) best = y; }
+  if (!inOut(x, z)) { const g = groundH(x, z); if (g <= feet + step && g > best) best = g; }
   const dx = x - SP.x, dz = z - SP.z, r = Math.hypot(dx, dz); // spiral stairs
   if (r > .12 && r < SPIRAL.r1 + .1) { let a = Math.atan2(dz, dx) - SPIRAL.a0; a = ((a % 6.2832) + 6.2832) % 6.2832; if (a <= SPIRAL.turn) { const y = 3.2 * a / SPIRAL.turn; if (y <= feet + step && y > best) best = y; } }
   return best;
@@ -183,9 +185,9 @@ const SP = { x: (SPIRAL.x - OX) * S, z: (SPIRAL.y - OY) * S };
 /* what hangs over a walking person: stairs, landings, terraces seen from below, and the sloping roof of an attic. Without this you walk into the side of a flight of steps or through the roof tiles */
 const ATTIC = {}; // roof id: outline in metres, filled in by buildRoofs()
 function headAt(x, z, feet, step = .5) {
-  let h = Infinity; for (const s of surfAt(x, z)) { if (x < s.b[0] || x > s.b[1] || z < s.b[2] || z > s.b[3]) continue; const y = s.f ? s.f(x, z) : s.y; if (y === null || y <= feet + step || y >= h || y > feet + 3) continue; if (inPoly(s.p, x, z) && !s.h.some(q => inPoly(q, x, z))) h = y; }
+  let h = Infinity; for (const s of surfAt(x, z)) { if (x < s.b[0] || x > s.b[1] || z < s.b[2] || z > s.b[3]) continue; const y = s.f ? s.f(x, z) : s.y; if (y === null || y <= feet + step || y >= h || y > feet + 3) continue; if (inPoly(s.p, x, z) && !inHole(s.h, x, z)) h = y; }
   const dx = x - SP.x, dz = z - SP.z, r = Math.hypot(dx, dz); if (r > .12 && r < SPIRAL.r1) { const a = (((Math.atan2(dz, dx) - SPIRAL.a0) % 6.2832) + 6.2832) % 6.2832, y = 3.2 * a / SPIRAL.turn; if (a <= SPIRAL.turn && y > feet + step && y < h) h = y; }
-  for (const [id, y] of [['D', 4], ['B', 6.3]]) if (feet >= y && ATTIC[id] && inPoly(ATTIC[id], x, z)) h = Math.min(h, ROOFH[id](x, z) - .16);
+  if (feet >= 4) { if (ATTIC.D && inPoly(ATTIC.D, x, z)) h = Math.min(h, ROOFH.D(x, z) - .16); if (feet >= 6.3 && ATTIC.B && inPoly(ATTIC.B, x, z)) h = Math.min(h, ROOFH.B(x, z) - .16); }
   return h - feet;
 }
 

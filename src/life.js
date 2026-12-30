@@ -54,8 +54,12 @@ async function loadPeople(progress) {
   }));
   PEEPS.clips = clips;
 }
+/* Body, head and hair hang on the same bones: they share one skeleton, and it goes to the graphics chip once in each frame, not once for each picture that is made */
+function oneSkeleton(o) {
+  const S = []; o.traverse(m => { if (!m.isSkinnedMesh) return; const k = m.skeleton, same = S.find(q => q.bones.length === k.bones.length && q.bones.every((b, i) => b === k.bones[i]) && q.boneInverses.every((a, i) => a.equals(k.boneInverses[i]))); if (same) return m.bind(same, m.bindMatrix); S.push(k); let at; const up = k.update; k.update = function () { if (G.mode !== 'load' && window.READY && at === G.frame) return; at = G.frame; up.call(this); }; });
+}
 function person(kind, act, x, y, z, ry, out, extra = {}) {
-  const src = PEEPS[kind], o = THREE.SkeletonUtils.clone(src.scene); o.traverse(m => { m.matrixAutoUpdate = true; if (!m.isMesh) return; const q = /wear_/.test(m.material.name) ? m.material.name.slice(5) : /glasses/.test(m.material.name) ? 'glasses' : /opacity/.test(m.material.name) ? 'opacity' : /head/.test(m.material.name) ? 'head' : 'body'; m.material = src.mats[q + (out ? 'x' : 'i')]; if (q !== 'opacity') m.layers.enable(MOVE.layer); /* see movers() */ m.frustumCulled = false; m.receiveShadow = true; });
+  const src = PEEPS[kind], o = THREE.SkeletonUtils.clone(src.scene); o.traverse(m => { m.matrixAutoUpdate = true; if (!m.isMesh) return; const q = /wear_/.test(m.material.name) ? m.material.name.slice(5) : /glasses/.test(m.material.name) ? 'glasses' : /opacity/.test(m.material.name) ? 'opacity' : /head/.test(m.material.name) ? 'head' : 'body'; m.material = src.mats[q + (out ? 'x' : 'i')]; if (q !== 'opacity') m.layers.enable(MOVE.layer); /* see movers() */ m.frustumCulled = false; m.receiveShadow = true; }); oneSkeleton(o);
   if (act !== 'sit') y = Math.max(y, floorAt(x, z, y + .5)); const g = new THREE.Group(); g.add(o); g.position.set(x, y, z); g.rotation.y = ry;
   const blob = new THREE.Mesh(BLOB.g, BLOB.m); blob.position.y = .025; blob.renderOrder = 2; blob.userData.noAO = 1; blob.scale.setScalar(act === 'sit' ? 0 : 1); g.add(blob);
   const mx = new THREE.AnimationMixer(o), acts = {}; for (const a of new Set([act, act === 'walk' ? 'idle' : act])) { acts[a] = mx.clipAction(PEEPS.clips[src.sex + '_' + a]); if (a !== 'walk') acts[a].setLoop(THREE.LoopPingPong, Infinity); acts[a].play(); acts[a].setEffectiveWeight(a === act ? 1 : 0); } mx.setTime(rnd() * 12);

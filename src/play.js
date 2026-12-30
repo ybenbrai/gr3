@@ -12,7 +12,7 @@ const fromMid = (x, z) => Math.hypot(inLLN(x) ? x - LX : x, z); // the map ends 
 const carAxis = c => [Math.cos(c.r), -Math.sin(c.r)];
 function carInside(x, z, r, y, L) { // how deep the car is in walls and trunks: two turned boxes overlap when they do so along all four of their axes
   const c = Math.cos(r), s = -Math.sin(r), hl = 1.95 * L + .2, hb = .88, seen = new Set(); let sum = 0;
-  for (let i = Math.floor((x - 2.6) / 3); i <= Math.floor((x + 2.6) / 3); i++) for (let k = Math.floor((z - 2.6) / 3); k <= Math.floor((z + 2.6) / 3); k++) for (const b of GRID.get(i + ',' + k) || []) {
+  for (let i = Math.floor((x - 2.6) / 3); i <= Math.floor((x + 2.6) / 3); i++) for (let k = Math.floor((z - 2.6) / 3); k <= Math.floor((z + 2.6) / 3); k++) for (const b of GRID.get(ck(i, k)) || []) {
     if (seen.has(b) || b.y0 > y + 1.4 || b.y1 < y + .42) continue; seen.add(b); const dx = b.cx - x, dz = b.cz - z, p = Math.abs(c * b.ux + s * b.uz), q = Math.abs(-c * b.uz + s * b.ux); // p, q: how the axes of the boxes lie to each other
     const d = Math.min(hl + b.hw * p + b.hd * q - Math.abs(dx * c + dz * s), hb + b.hw * q + b.hd * p - Math.abs(-dx * s + dz * c), b.hw + hl * p + hb * q - Math.abs(dx * b.ux + dz * b.uz), b.hd + hl * q + hb * p - Math.abs(-dx * b.uz + dz * b.ux)); if (d > .01) sum += 1 + d * 20; }
   return sum;

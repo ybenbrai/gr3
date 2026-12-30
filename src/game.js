@@ -35,37 +35,51 @@ function setTime(k) {
   G.tod = k; setAir(k); const t = TOD[k], e = envs[k]; applyEnv(e.ext, e.int, t.kx, t.ki); renderer.toneMappingExposure = t.exp;
   skyBall.material.map = e.jpg; skyBall.material.color.setScalar(t.bg); skyBall.material.needsUpdate = true; skyBall.rotation.y = e.rot; scene.fog.color.set(t.fog); scene.fog.density = t.fd;
   sun.color.set(t.sun); sun.intensity = t.si; sun.userData.dir = V3(...t.dir).normalize(); G.shadow = null; CAUS.sun.value.copy(sun.userData.dir); IW.day.value = { day: .5, dusk: .16, night: .008 }[k]; IW.lit.value = { day: 0, dusk: .9, night: 1.5 }[k];
-  MAT.velux.emissiveIntensity = t.vel; MAT.velux.emissive.set(k === 'dusk' ? '#ffc59a' : '#dcecff'); MAT.slamp.emissiveIntensity = k === 'day' ? 0 : 7; MAT.hlit.emissiveIntensity = { day: 0, dusk: .5, night: 1.1 }[k]; MAT.carlamp.emissiveIntensity = k === 'day' ? .2 : 1.2; MAT.warm.emissiveIntensity = k === 'day' ? 1.6 : 6; MAT.lamp.emissiveIntensity = k === 'night' ? 2.2 : 2.6; bloom.strength = t.glow; { const [c, s, v, d, l] = t.look; LOOK.lookC.value = c; LOOK.lookS.value = s; LOOK.lookV.value = v; LOOK.lookD.value.set(...d); LOOK.lookL.value.set(...l); } SKYU.stars.value = k === 'night' ? 1 : 0; SKYU.haze.value = k === 'day' ? .35 : .55;
+  MAT.velux.emissiveIntensity = t.vel; MAT.velux.emissive.set(k === 'dusk' ? '#ffc59a' : '#dcecff'); MAT.slamp.emissiveIntensity = k === 'day' ? 0 : 7; MAT.hlit.emissiveIntensity = { day: 0, dusk: .5, night: 1.1 }[k]; MAT.carlamp.emissiveIntensity = k === 'day' ? .2 : 1.2; MAT.warm.emissiveIntensity = k === 'day' ? 1.6 : 6; MAT.lamp.emissiveIntensity = k === 'night' ? 2.2 : 2.6; bloom.strength = t.glow; bloom.threshold = k === 'day' ? 2.2 : 1.6; /* a white wall in the midday sun is 1.7: it must not glow, or it puts a veil over the whole picture */ { const [c, s, v, d, l] = t.look; LOOK.lookC.value = c; LOOK.lookS.value = s; LOOK.lookV.value = v; LOOK.lookD.value.set(...d); LOOK.lookL.value.set(...l); } SKYU.stars.value = k === 'night' ? 1 : 0; SKYU.haze.value = k === 'day' ? .35 : .55;
   for (const n of ['leafA', 'leafB', 'impostor', 'bush', 'box']) { const m = MAT[n], c = m.userData.tint ??= m.color.clone(); m.color.copy(c); if (k === 'dusk') m.color.multiply(col('#c9f0ff')); } // the red sun would make the leaves look like autumn
   document.body.dataset.tod = k; $('tod').textContent = { day: 'Midday', dusk: 'Sunset', night: 'Night' }[k]; setRain(!!G.rain);
 }
 
 /* ---------- doors ---------- */
-let doorSets = [];
+function setDoor(d) { // turns the points of one door round its hinge
+  const a = d.ang + d.open * 1.62 * (d.side || 1), C = Math.cos(a), S = Math.sin(a), y = d.y + .015;
+  for (const { P, N, p0, n0, o, n } of d.sets) {
+    const p = P.array, q = N.array; for (let i = o * 3, e = i + n * 3; i < e; i += 3) { p[i] = p0[i] * C + p0[i + 2] * S + d.x; p[i + 1] = p0[i + 1] + y; p[i + 2] = p0[i + 2] * C - p0[i] * S + d.z; q[i] = n0[i] * C + n0[i + 2] * S; q[i + 2] = n0[i + 2] * C - n0[i] * S; }
+    for (const A of [P, N]) { const r = A.updateRanges[0], a = o * 3, b = a + n * 3; if (!r) A.addUpdateRange(a, b - a); else { const e = Math.max(b, r.start + r.count); r.start = Math.min(a, r.start); r.count = e - r.start; } A.needsUpdate = true; } // one piece that holds all that moved since the last picture
+  }
+}
 function buildDoors() {
   for (const d of DOORS) { // open away from you, but never into a wall or a rail when the other side is free
     const hits = s => { const a = d.ang + 1.62 * s; let n = 0; for (const f of [.3, .5, .75, .97]) { const x = d.x + Math.cos(a) * d.w * f, z = d.z - Math.sin(a) * d.w * f; if (COL.some(c => { if (c.y0 > d.y + 1 || c.y1 < d.y + .9) return false; const dx = x - c.cx, dz = z - c.cz; return Math.abs(dx * c.ux + dz * c.uz) < c.hw - .01 && Math.abs(dz * c.ux - dx * c.uz) < c.hd - .01; })) n++; } return n; }, l = hits(1), r = hits(-1); if (l !== r && !(l && r)) d.only = l ? -1 : 1;
   }
-  const by = {}; DOORS.forEach((d, i) => { const k = (d.glass ? 'g' : 'w') + d.w.toFixed(2) + '_' + d.h.toFixed(2); (by[k] ||= []).push(d); });
+  const sets = {}, by = {}; DOORS.forEach((d, i) => { const k = (d.glass ? 'g' : 'w') + d.w.toFixed(2) + '_' + d.h.toFixed(2); (by[k] ||= []).push(d); });
   for (const [k, a] of Object.entries(by)) {
     const { w, h, glass } = a[0], parts = {}; const add = (m, g, x, y, z, rx = 0) => { (parts[m] ||= []).push(g.toNonIndexed().applyMatrix4(M4(x, y, z, 0, rx))); };
     if (glass) { const f = .09; add('frame', bx(f, h, .05), f / 2, h / 2, 0); add('frame', bx(f, h, .05), w - f / 2, h / 2, 0); add('frame', bx(w, f, .05), w / 2, h - f / 2, 0); add('frame', bx(w, .22, .05), w / 2, .11, 0); add('frame', bx(w, .05, .045), w / 2, 1.0, 0); add('glass', bx(w - .16, h - .3, .012), w / 2, h / 2 + .06, 0); }
     else { add('wood', bx(w, h, .042), w / 2, h / 2, 0); }
     for (const s of [-1, 1]) { add('steel', cy(.011, .011, .13, 10), w - .1, 1.03, s * .055, 0); add('steel', cy(.02, .02, .03, 12), w - .1, 1.03, s * .035, HP); if (glass) add('steel', cy(.012, .012, .7, 10), w - .1, 1.15, s * .06); }
-    for (const [m, gs] of Object.entries(parts)) { const im = new THREE.InstancedMesh(THREE.BGU.mergeGeometries(gs), MAT[m], a.length); im.castShadow = !MAT[m].transparent; im.receiveShadow = true; im.frustumCulled = false; if (MAT[m].transparent) im.renderOrder = 6; scene.add(im); doorSets.push({ im, a }); }
+    for (const [m, gs] of Object.entries(parts)) { const geo = THREE.BGU.mergeGeometries(gs); for (const d of a) { const s = inLLN(d.cx) ? 'L' : farmBy({ x: d.cx, z: d.cz }), k = m + s; (sets[k] ||= { m, L: [] }).L.push([d, geo]); } }
+  }
+  // all doors of one place and one material are one shape: 4 draw calls in place of 75. When a door moves, only its own points are written again
+  for (const { m, L } of Object.values(sets)) {
+    const g = fuse(L.map(([, geo]) => ({ geo, mat: MAT[m] })), false), P = g.attributes.position, N = g.attributes.normal, me = new THREE.Mesh(g, MAT[m]), p0 = P.array.slice(), n0 = N.array.slice(); let o = 0; P.setUsage(THREE.DynamicDrawUsage); N.setUsage(THREE.DynamicDrawUsage);
+    for (const [d, geo] of L) { const n = geo.attributes.position.count; (d.sets ||= []).push({ P, N, p0, n0, o, n }); o += n; }
+    const X = L.map(([d]) => d.cx), Z = L.map(([d]) => d.cz), Y = L.map(([d]) => d.y), mid = a => (Math.min(...a) + Math.max(...a)) / 2, c = V3(mid(X), mid(Y) + 1.2, mid(Z)); g.boundingSphere = new THREE.Sphere(c, Math.max(...L.map(([d]) => Math.hypot(d.cx - c.x, d.y + 1.2 - c.y, d.cz - c.z))) + 3); /* room for the open doors */
+    me.castShadow = !MAT[m].transparent; me.receiveShadow = true; if (MAT[m].transparent) me.renderOrder = 6; me.matrixAutoUpdate = false; scene.add(me);
   }
   updateDoors(1, true);
 }
 const _o = new THREE.Object3D();
 function updateDoors(dt, force) {
   const who = [G]; if (FB.p) who.push(FB); for (const o of NET.others.values()) if (o.x !== undefined) who.push(o); for (const p of LOOSE) if (p.flee > 0 && Math.hypot(p.x - G.x, p.z - G.z) < 25) who.push(p);
-  let moved = false; for (const d of DOORS) { const w = who.find(w => Math.abs(d.y - w.y) < 1.3 && Math.hypot(d.cx - w.x, d.cz - w.z) < 1.75), near = !!w; if (near && !d.want) { d.side = d.only || (((w.x - d.cx) * Math.sin(d.ang) + (w.z - d.cz) * Math.cos(d.ang)) > 0 ? 1 : -1); const e = w === G ? 0 : Math.hypot(w.x - G.x, w.z - G.z); if (G.mode === 'play' && e < 14) sfx('door', .35 * (1 - e / 14)); } d.want = near; const t = near ? 1 : 0; if (Math.abs(d.open - t) > .002) { d.open += (t - d.open) * Math.min(1, dt * 6); moved = true; } }
-  if (moved || force) { for (const { im, a } of doorSets) { a.forEach((d, i) => { _o.position.set(d.x, d.y + .015, d.z); _o.rotation.set(0, d.ang + d.open * 1.62 * (d.side || 1), 0); _o.updateMatrix(); im.setMatrixAt(i, _o.matrix); }); im.instanceMatrix.needsUpdate = true; } if (G.frame % 4 === 0) G.shadow = null; }
+  let moved = false; for (const d of DOORS) { if (force) setDoor(d); const w = who.find(w => Math.abs(d.y - w.y) < 1.3 && Math.hypot(d.cx - w.x, d.cz - w.z) < 1.75), near = !!w; if (near && !d.want) { d.side = d.only || (((w.x - d.cx) * Math.sin(d.ang) + (w.z - d.cz) * Math.cos(d.ang)) > 0 ? 1 : -1); const e = w === G ? 0 : Math.hypot(w.x - G.x, w.z - G.z); if (G.mode === 'play' && e < 14) sfx('door', .35 * (1 - e / 14)); } d.want = near; const t = near ? 1 : 0; if (Math.abs(d.open - t) > .002) { d.open += (t - d.open) * Math.min(1, dt * 6); setDoor(d); if (Math.hypot(d.cx - cam.position.x, d.cz - cam.position.z) < 60) moved = true; /* further away no shadow map shows it */ } }
+  // while a door turns only the small shadow map follows it. The middle one is drawn again when the door has come to rest
+  if (force || G.doorsOn && !moved) G.shadow = null; else if (moved && G.frame % 4 === 0 && G.shadow !== null) G.shadow = 0; G.doorsOn = moved;
 }
 
 /* ---------- movement ---------- */
 function resolve(x, z, y) { // push a round body out of walls and furniture
-  for (let it = 0; it < 3; it++) { const L = GRID.get(gk(x, z)); if (!L) break; let hit = false; for (const c of L) { if (c.y0 > y + 1.55 || c.y1 < y + .42) continue; const dx = x - c.cx, dz = z - c.cz, u = dx * c.ux + dz * c.uz, v = -dx * c.uz + dz * c.ux, qu = Math.max(-c.hw, Math.min(c.hw, u)), qv = Math.max(-c.hd, Math.min(c.hd, v)); let ex = u - qu, ev = v - qv, d = Math.hypot(ex, ev); if (d >= RAD) continue; hit = true;
+  for (let it = 0; it < 3; it++) { const L = GRID.get(gk(x, z)); if (!L) break; let hit = false; for (const c of L) { if (c.y0 > y + 1.55 || c.y1 < y + .42) continue; const dx = x - c.cx, dz = z - c.cz, u = dx * c.ux + dz * c.uz, v = -dx * c.uz + dz * c.ux, qu = Math.max(-c.hw, Math.min(c.hw, u)), qv = Math.max(-c.hd, Math.min(c.hd, v)); let ex = u - qu, ev = v - qv, d = Math.sqrt(ex * ex + ev * ev); if (d >= RAD) continue; hit = true;
       if (d < 1e-5) { const pu = c.hw - Math.abs(u), pv = c.hd - Math.abs(v); if (pu < pv) { ex = Math.sign(u) || 1; ev = 0; d = -pu; } else { ev = Math.sign(v) || 1; ex = 0; d = -pv; } } else { ex /= d; ev /= d; }
       const k = RAD - d + .0005; x += (ex * c.ux - ev * c.uz) * k; z += (ex * c.uz + ev * c.ux) * k; } if (!hit) break; }
   return [x, z];
@@ -212,7 +226,10 @@ function lighten() { // the packed files are unpacked by now: give their memory 
 }
 
 /* ---------- main loop ---------- */
-function lamps() { const p = cam.position, l = G.y; const near = LAMPS.map(a => [Math.hypot(a[0] - p.x, (a[1] - p.y) * 2.2, a[2] - p.z), a]).sort((a, b) => a[0] - b[0]); const t = TOD[G.tod]; POOLL.forEach((L, i) => { const [d, a] = near[i]; L.position.set(a[0], a[1] - .1, a[2]); const edge = near[QL[G.quality].lamps]?.[0] ?? 99; /* the lamp that takes over next: fade out before the change */ L.intensity = Math.min(1, Math.max(0, edge - d) / 1.5) * (a[3] ? (G.tod === 'day' ? 0 : a[3] > 1 ? 34 : 7) : t.lamp * .5) * Math.max(0, 1 - d / 13) * (i < QL[G.quality].lamps ? 1 : 0); }); }
+const NEARL = Array.from({ length: 5 }, () => [Infinity, null]); // the five nearest lamps, nearest first
+function lamps() { const p = cam.position, near = NEARL; for (const q of near) { q[0] = Infinity; q[1] = null; }
+  for (const a of LAMPS) { const x = a[0] - p.x, y = (a[1] - p.y) * 2.2, z = a[2] - p.z, s = x * x + y * y + z * z; if (s >= near[4][0]) continue; let i = 4; const q = near[4]; while (i > 0 && near[i - 1][0] > s) { near[i] = near[i - 1]; i--; } near[i] = q; q[0] = s; q[1] = a; }
+  for (const q of near) q[0] = Math.sqrt(q[0]); const t = TOD[G.tod]; POOLL.forEach((L, i) => { const [d, a] = near[i]; L.position.set(a[0], a[1] - .1, a[2]); const edge = near[QL[G.quality].lamps]?.[0] ?? 99; /* the lamp that takes over next: fade out before the change */ L.intensity = Math.min(1, Math.max(0, edge - d) / 1.5) * (a[3] ? (G.tod === 'day' ? 0 : a[3] > 1 ? 34 : 7) : t.lamp * .5) * Math.max(0, 1 - d / 13) * (i < QL[G.quality].lamps ? 1 : 0); }); }
 /* ---------- quality levels ---------- */
 /* px: most pixels per screen point, min: fewest (share of px), ao: soft shading in corners, grass: share of the blades, tree: metres in which a tree is drawn leaf by leaf, lamps: how many light the room */
 const QL = TOUCH ? [{ px: 1.2, min: .5, ao: 0, bloom: 0, grass: .3, tree: 10, lamps: 0 }, { px: 1.5, min: .5, ao: 0, bloom: 1, grass: .6, tree: 16, lamps: 2 }, { px: 1.8, min: .5, ao: 1, bloom: 1, grass: 1, tree: 26, lamps: 4 }] : [{ px: 1, min: .5, ao: 0, bloom: 0, grass: .3, tree: 14, lamps: 0 }, { px: 1, min: .55, ao: 1, bloom: 1, grass: .65, tree: 28, lamps: 2 }, { px: 1.6, min: .5, ao: 1, bloom: 1, grass: 1, tree: 45, lamps: 4 }];
@@ -222,6 +239,8 @@ function firstQuality() { // a guess from what the device says about itself; the
   if (!TOUCH) return /Intel|Radeon(\(TM\))? (Vega |\d+M |)?Graphics|SwiftShader|llvmpipe|Mali|Adreno/.test(n) && !/Arc/.test(n) ? 1 : 2; // graphics built into the processor
   if (/Apple/.test(n) || num(/Adreno.*?(\d{3})/) >= 730 || num(/Mali-G(\d{3})/) >= 710 || /Immortalis|Xclipse 9/.test(n)) return ram < 4 ? 1 : 2; return ram <= 3 || num(/Adreno.*?(\d{3})/) && num(/Adreno.*?(\d{3})/) < 620 || num(/Mali-[GT](\d+)/) && num(/Mali-[GT](\d+)/) < 72 ? 0 : 1;
 }
+/* Where is everything? The building never moves, and what is hidden needs no place: only the rest is worked out in each frame */
+function lightWalk() { let n = statics.children.length; scene.updateMatrixWorld = function (force) { for (const c of this.children) { if (c === statics) { if (n !== c.children.length) { n = c.children.length; c.updateMatrixWorld(true); } } else if (c.visible || force) c.updateMatrixWorld(force); } }; }
 let last = 0;
 function loop(now) {
   requestAnimationFrame(loop); const ms = now - last, dt = Math.min(.05, ms / 1000 || .016); last = now; G.frame = (G.frame || 0) + 1; tick(dt, now / 1000); composer.render(dt); cecileDraw(dt);
@@ -258,6 +277,6 @@ async function boot() {
   const ov = gtao.overrideVisibility; gtao.overrideVisibility = function () { ov.call(this); scene.traverse(o => { if (o.isSprite || o.userData.noAO || (o.isMesh && (o.material.transparent || o.material.alphaTest > 0 || o.material.name === 'blade'))) { if (!this._visibilityCache.has(o)) this._visibilityCache.set(o, o.visible); o.visible = false; } }); };
   bloom = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), .12, .5, 1.6); composer.addPass(bloom); const out = new THREE.OutputPass(); probeInit(); fastAO(); composer.addPass(makeRays(out, composer.renderTarget2.depthTexture)); composer.addPass(out); composer.addPass(makeUpscale()); depthFirst(composer.passes[0]);
   renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || late(a) - late(b) || ring(a.z) - ring(b.z) || a.material.id - b.material.id || a.z - b.z); // near things first, so that what they hide is never painted
-  bossInit(); folkInit(); cecileInit(); gunInit(); peopleInit(); bind(); chatInit(); gamesInit(); moodInit(); trampInit(); fallInit(); reportInit(); size(); marks(); hud(); setTime('dusk'); spawn(); statics.traverse(o => { o.matrixAutoUpdate = false; }); statics.updateMatrixWorld(true); bar(.97, 'Opening the gate'); await rest(); G.mode = 'title'; tick(.016, 0); for (let i = 0; !NAV.done && i < 200; i++) { navGrow(60); bar(.95 + .01 * Math.min(1, NAV.i / 180000), 'Fabien learns the way'); await rest(); } const away = CREW.filter(p => !p.g.parent); /* people far away are not in the scene: they get ready too */ for (const p of away) scene.add(p.g); await compileAll(a => bar(.96 + a * .02, 'Preparing the picture')); await warmUp(async a => { bar(.98 + a * .02, 'Preparing the picture'); await rest(); }); for (const p of away) scene.remove(p.g); saveInit(); await rehearse(async a => { bar(.99 + a * .01, 'Preparing the picture'); await rest(); }); hud(); VS.key = ''; tick(.016, 0); composer.render(.016); bar(1, ''); setMode('title'); scene.matrixWorldAutoUpdate = false; shuttleInit(); $('play').disabled = false; window.READY = true; lighten(); requestAnimationFrame(loop);
+  bossInit(); folkInit(); cecileInit(); gunInit(); peopleInit(); bind(); chatInit(); gamesInit(); moodInit(); trampInit(); fallInit(); reportInit(); size(); marks(); hud(); setTime('dusk'); spawn(); statics.traverse(o => { o.matrixAutoUpdate = false; }); statics.updateMatrixWorld(true); bar(.97, 'Opening the gate'); await rest(); G.mode = 'title'; tick(.016, 0); for (let i = 0; !NAV.done && i < 200; i++) { navGrow(60); bar(.95 + .01 * Math.min(1, NAV.i / 180000), 'Fabien learns the way'); await rest(); } const away = CREW.filter(p => !p.g.parent); /* people far away are not in the scene: they get ready too */ for (const p of away) scene.add(p.g); await compileAll(a => bar(.96 + a * .02, 'Preparing the picture')); await warmUp(async a => { bar(.98 + a * .02, 'Preparing the picture'); await rest(); }); for (const p of away) scene.remove(p.g); saveInit(); await rehearse(async a => { bar(.99 + a * .01, 'Preparing the picture'); await rest(); }); hud(); VS.key = ''; tick(.016, 0); composer.render(.016); bar(1, ''); setMode('title'); scene.matrixWorldAutoUpdate = false; lightWalk(); shuttleInit(); $('play').disabled = false; window.READY = true; lighten(); requestAnimationFrame(loop);
 }
 boot();
