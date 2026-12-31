@@ -26,7 +26,7 @@ function carHits(x, z, r, y) { // more than 0: the car touches something. It cou
   const c = Math.cos(r), s = -Math.sin(r); const L = G.car ? KIND[G.car.set.name].coll[0] / 2.24 : 1; let n = carInside(x, z, r, y, L);
   for (const a of [-1.95 * L, -.95 * L, 0, .95 * L, 1.95 * L]) for (const b of [-.66, .66]) { const px = x + c * a - s * b, pz = z + s * a + c * b, f = floorAt(px, pz, y + .1, .35); if (f < y - .55 && inPoly(OUTM, px, pz) || fromMid(px, pz) > 590) n++; }
   for (const t of TR.c || []) if (Math.abs(t.x - x) < 6 && Math.abs(t.z - z) < 6) { const d = carsDeep(x, z, r, 1.95 * L + .1, t.x, t.z, Math.atan2(-t.uz, t.ux), halfCar(t)); if (d > 0) n += 20 + d * 4; } // counts more the deeper you are, so you can back out but not push through
-  for (const p of CREW) if (!p.down && !(p.boss && FB.off) && !p.net?.ride && !(p.outdoor && !p.way && G.rain) && Math.abs(p.y - y) < 1.2) { const dx = p.x - x, dz = p.z - z, u = dx * c + dz * s, w = -dx * s + dz * c; if (Math.abs(u) < 2.8 && Math.abs(w) < 1.35) n += 20; }
+  for (const p of CREW) if (!(p.boss && FB.off) && !p.net?.ride && !(p.outdoor && !p.way && G.rain) && Math.abs(p.y - y) < 1.2) { const dx = p.x - x, dz = p.z - z, u = dx * c + dz * s, w = -dx * s + dz * c; if (Math.abs(u) < 2.8 && Math.abs(w) < 1.35) n += 20; }
   return n;
 }
 /* a walker about to step into a car that has been moved */
@@ -141,7 +141,7 @@ function extraUse() { // called when nothing more important is in reach
   { const r = rideUse(); if (r) return r; }
   if (!playing('boss')) { const c = FLEET.filter(c => !c.by && Math.abs(c.y - G.y) < 1.1 && Math.hypot(c.x - G.x, c.z - G.z) < 5).map(c => { const [ax, az] = carAxis(c), dx = G.x - c.x, dz = G.z - c.z; return [Math.hypot(Math.max(0, Math.abs(dx * ax + dz * az) - 2.1), Math.max(0, Math.abs(-dx * az + dz * ax) - .9)), c]; }).sort((a, b) => a[0] - b[0])[0]; /* how far you are from the bodywork, not from the middle of the car */ if (c && c[0] < 1.35) return c[1].plug ? ['Unplug the car', () => unplug(c[1], true)] : [c[1].set.name === 'carRust' ? 'Drive the old BMW' : isWreck(c[1]) ? 'Drive the wreck' : 'Drive the car', () => enterCar(c[1])]; }
   { const a = arcUse() || lunchUse(); if (a) return a; }
-  let b = null, bd = 1.7; for (const p of CREW) { if (p.boss || p.down || p.flee > 0 || !p.g.parent || Math.abs(p.y - G.y) > .6) continue; const dx = p.x - G.x, dz = p.z - G.z, d = Math.hypot(dx, dz); if (d < bd && (-dx * Math.sin(G.yaw) - dz * Math.cos(G.yaw)) / d > .6) { bd = d; b = p; } } return b && (b.net ? ['Say hello to ' + b.net.name, () => { NET.ws?.send(JSON.stringify({ t: 'h', to: b.net.id })); toast('You', 'say hello to ' + b.net.name + '.'); }] : ['Say hello', () => talkTo(b)]);
+  let b = null, bd = 1.7; for (const p of CREW) { if (p.boss || p.aside > 0 || !p.g.parent || Math.abs(p.y - G.y) > .6) continue; const dx = p.x - G.x, dz = p.z - G.z, d = Math.hypot(dx, dz); if (d < bd && (-dx * Math.sin(G.yaw) - dz * Math.cos(G.yaw)) / d > .6) { bd = d; b = p; } } return b && (b.net ? ['Say hello to ' + b.net.name, () => { NET.ws?.send(JSON.stringify({ t: 'h', to: b.net.id })); toast('You', 'say hello to ' + b.net.name + '.'); }] : ['Say hello', () => talkTo(b)]);
 }
 
 /* ---------- Duck Attack ---------- */

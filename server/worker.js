@@ -34,9 +34,8 @@ export class Room {
     }
     for (const [id, t] of this.gone) if (now - t > 20000) { this.gone.delete(id); this.ref.quit(id, now); this.keep(); }
     this.ref.tick(now); if ((m?.t === 'u' || m?.t === 'q') && !this.ref.g?.p.has(me.id)) ws.send(JSON.stringify({ t: 'e', k: 'duck', why: 'gone', p: [], win: [] })); const near = (a, b) => { const p = this.pos.get(a), q = this.pos.get(b); return !!p && !!q && Math.hypot(p[0] - q[0], p[2] - q[2]) < 4 && Math.abs(p[1] - q[1]) < 2; };
-    if (m?.t === 's' && (nums(m.s, 11) || nums(m.s, 10))) { this.pos.set(me.id, m.s); this.all({ t: 's', id: me.id, s: m.s, ...(nums(m.f, 8) ? { f: m.f } : {}) }, ws); }
-    else if (m?.t === 'b' && nums(m.p, 6) && Number.isInteger(m.to)) { if (now - (r.b || 0) < 200) return; r.b = now; this.all({ t: 'b', id: me.id, p: m.p, to: m.to }, ws); } // a shot: from, to, and who it hit
-    else if (m?.t === 'k' && Number.isInteger(m.by)) this.all({ t: 'k', id: me.id, by: m.by }, ws); // "I was shot by"
+    if (m?.t === 's' && (nums(m.s, 10) || nums(m.s, 11))) { this.pos.set(me.id, m.s); this.all({ t: 's', id: me.id, s: m.s, ...(nums(m.f, 8) ? { f: m.f } : {}) }, ws); }
+    else if (m?.t === 'k' && m.by === me.id) this.all({ t: 'k', id: me.id, by: me.id }, ws); // knocked out by Wajih
     else if (m?.t === 'c') { const x = line(m.m), c = r.c = (r.c || []).filter(t => now - t < 10000); if (!x || c.length >= 6) return; c.push(now); this.all({ t: 'c', id: me.id, m: x }, ws); } // chat: passed on, never kept
     else if (m?.t === 'p' && Number.isInteger(m.to)) { const x = line(m.m), c = r.c = (r.c || []).filter(t => now - t < 10000); if (!x || c.length >= 6) return; c.push(now); const w = this.state.getWebSockets().find(w => w.deserializeAttachment()?.id === m.to); if (w) w.send(JSON.stringify({ t: 'p', id: me.id, m: x })); else ws.send(JSON.stringify({ t: 'p', id: m.to, gone: 1 })); } // a whisper: only to that person
     else if (m?.t === 'i' && nums(m.v, 4)) { ws.serializeAttachment({ ...me, v: m.v }); this.all({ t: 'i', id: me.id, v: m.v }, ws); } // for the scoreboard

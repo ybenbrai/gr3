@@ -31,7 +31,7 @@ Open `index.html` in Chrome (tested). Other recent browsers with WebGL 2 should 
 - `src/garage.js`: the car yards of Farm 1 and 2: fences, chargers with cables, wrecks
 - `src/shuttle.js`: fast travel, and the Odoo shuttle bus with its passengers
 - `index.html`, `assets/load1.webp` to `load3f.webp`: the loading screen; the files with an f hold only the person, so they can drift apart from the background
-- `src/people.js`: colleagues strolling around every office, their panic when somebody shoots, blood and bodies, and Wajih with his coffee and his fist
+- `src/people.js`: colleagues strolling around every office, and Wajih with his coffee and his fist
 - `src/folk.js`: Youssef, Wajih, Hamza, Mark, the swimmer, the man in the kitchen, Cécile, MAO the duck man, and the rusty car
 - `src/boss.js`: Fabien. How he finds his way, what he can see, and the chase
 - `src/online.js`: other players, riding along in their cars
@@ -39,7 +39,6 @@ Open `index.html` in Chrome (tested). Other recent browsers with WebGL 2 should 
 - `tools/profile.mjs`: finds what costs the most time. `node tools/profile.mjs` measures 4 fixed places, `node tools/profile.mjs report.png` the place of a Ctrl + H report, and `--compare work/profile/<run>.json` shows the change since an earlier run. Close the game first. It needs Google Chrome and playwright-core. The other options are at the top of the file
 - `tools/bench.mjs`: compares two versions of the game with a fixed clock and the same chance every time: 12 places and a walk that looks for hitches. `node tools/bench.mjs --dir <old copy> --label old`, then `node tools/bench.mjs --compare old`. The options are at the top of the file
 - `src/save.js`: keeps your day (tasks, ducks, place, time) in the browser, so that a refresh does not reset it
-- `src/guns.js`: guns, for players only
 - `src/chat.js`: chat, whispers (`/whisper`, `/r`), scoreboard, the "What's new" screen (change `NEWS` to show it again)
 - `src/games.js`: duck hunt race, Fabien mode, car race. `src/referee.js` holds the rules and also runs on the server, `src/gamedata.js` the duck places and the lap
 - `server/worker.js`, `wrangler.jsonc`: the online part, for Cloudflare

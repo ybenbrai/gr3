@@ -54,7 +54,7 @@ function busCall() {
   busBlock(false); busRoute(G.x, G.z); SH.goal = busAt(SH.path.stop); SH.ph = 'come'; SH.t = 0; SH.g.visible = true; const d = Math.round(Math.hypot(SH.goal[0] - G.x, SH.goal[1] - G.z)); toast('The shuttle is coming', d < 9 ? 'It stops right here.' : 'It stops ' + d + ' m from here: follow the purple dot on the map.');
 }
 function busGo(id) { // the place is chosen
-  setMode('play'); if (SH.ph !== 'wait' || playing()) return; if (GUN.on) draw(false); busBlock(false); G.shuttle = { id }; SH.ph = 'ride'; SH.t = 0; Object.assign(G, { sx: 0, sz: 0, vy: 0, low: 0, duck: false, eye: undefined, yaw: SH.r - Math.PI / 2, pitch: -.04 }); sfx('door', .5); toast('Next stop: ' + PLACES[id][1], 'Hold on tight.'); speak('Next stop, ' + PLACES[id][1].replace('LLN', 'Louvain la Neuve'), .9); busSeat();
+  setMode('play'); if (SH.ph !== 'wait' || playing()) return; busBlock(false); G.shuttle = { id }; SH.ph = 'ride'; SH.t = 0; Object.assign(G, { sx: 0, sz: 0, vy: 0, low: 0, duck: false, eye: undefined, yaw: SH.r - Math.PI / 2, pitch: -.04 }); sfx('door', .5); toast('Next stop: ' + PLACES[id][1], 'Hold on tight.'); speak('Next stop, ' + PLACES[id][1].replace('LLN', 'Louvain la Neuve'), .9); busSeat();
 }
 function busOff() { // you stand next to the door
   const c = Math.cos(SH.r), s = -Math.sin(SH.r); G.shuttle = null; let best = null; for (const [a, b] of [[2.9, 1.75], [2.9, 2.3], [1, 1.8], [-1, 1.8], [-3, 1.8], [4.9, 0], [2, -1.9], [-2, -1.9], [-5, 0]]) { const x = SH.x + c * a - s * b, z = SH.z + s * a + c * b, q = resolve(x, z, SH.y), f = floorAt(q[0], q[1], SH.y + .4); best ||= [x, z, Math.max(f, groundH(x, z))]; if (Math.hypot(q[0] - x, q[1] - z) < .05 && Math.abs(f - SH.y) < .8) { best = [x, z, f]; break; } }

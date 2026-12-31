@@ -7,7 +7,7 @@ function say(name, text, cls = '') { // name empty: a line from the game itself
   if (CHAT.off && name && cls !== 'sys') return; const e = document.createElement('p'), t = document.createElement('span'); if (name) { const b = document.createElement('b'); b.textContent = name; e.append(b, ' '); } t.textContent = text; e.append(t); e.className = cls || (name ? '' : 'sys'); const L = $('clog'); L.append(e); while (L.children.length > 40) L.firstChild.remove(); L.scrollTop = 1e6; setTimeout(() => e.classList.add('old'), 14000);
 }
 function chatOpen(on, text = '') {
-  if (on && (G.mode !== 'play' || G.dead)) return; CHAT.on = on; document.body.classList.toggle('chatting', on); const i = $('cin'); if (on) { G.keys = {}; G.joy = null; GUN.trigger = false; i.value = text; i.focus(); suggest(); $('clog').scrollTop = 1e6; } else { i.blur(); if (G.mode === 'play') $('view').focus(); }
+  if (on && (G.mode !== 'play' || G.dead)) return; CHAT.on = on; document.body.classList.toggle('chatting', on); const i = $('cin'); if (on) { G.keys = {}; G.joy = null; i.value = text; i.focus(); suggest(); $('clog').scrollTop = 1e6; } else { i.blur(); if (G.mode === 'play') $('view').focus(); }
 }
 function chatSend() {
   const m = tidy($('cin').value); chatOpen(false); if (!m) return; if (CHAT.off) chatOff(false); if (m[0] === '/') return command(m); if (!NET.id) return say('', 'Nobody else is here, so nobody can read that.');
@@ -56,11 +56,11 @@ function bubbles(dt) {
 
 /* ---------- the scoreboard: hold Tab ---------- */
 const TALLY = { wins: 0, eggs: 0, sent: '', t: 0 };
-const myTally = () => [GUN.kills, G.ducks.size + TALLY.eggs, FB.caught, TALLY.wins];
+const myTally = () => [0, /* a free place: the server passes on exactly four numbers */ G.ducks.size + TALLY.eggs, FB.caught, TALLY.wins];
 function tally(now) { if (!NET.id || now - TALLY.t < 1000) return; TALLY.t = now; const v = myTally(), k = NET.id + ':' + v; if (k !== TALLY.sent && NET.ws?.readyState === 1) { TALLY.sent = k; NET.ws.send(JSON.stringify({ t: 'i', v })); } if (TALLY.open) scores(true); }
 function scores(on) {
-  TALLY.open = on; document.body.classList.toggle('scoring', on); if (!on) return; const rows = [{ n: NET.name || 'You', v: myTally(), me: 1 }, ...[...NET.others.values()].map(o => ({ n: o.name, v: o.sc || [0, 0, 0, 0] }))].sort((a, b) => b.v[3] - a.v[3] || b.v[0] - a.v[0] || b.v[1] - a.v[1]), T = $('sbody'); T.textContent = '';
-  for (const r of rows) { const tr = document.createElement('tr'); if (r.me) tr.className = 'me'; for (const c of [r.n, r.v[3], r.v[0], r.v[1], r.v[2]]) { const d = document.createElement('td'); d.textContent = c; tr.append(d); } T.append(tr); }
+  TALLY.open = on; document.body.classList.toggle('scoring', on); if (!on) return; const rows = [{ n: NET.name || 'You', v: myTally(), me: 1 }, ...[...NET.others.values()].map(o => ({ n: o.name, v: o.sc || [0, 0, 0, 0] }))].sort((a, b) => b.v[3] - a.v[3] || b.v[1] - a.v[1]), T = $('sbody'); T.textContent = '';
+  for (const r of rows) { const tr = document.createElement('tr'); if (r.me) tr.className = 'me'; for (const c of [r.n, r.v[3], r.v[1], r.v[2]]) { const d = document.createElement('td'); d.textContent = c; tr.append(d); } T.append(tr); }
 }
 
 /* ---------- shown once to everybody after an update ---------- */
